@@ -104,6 +104,15 @@ export const REQUEST_TYPE_META: Record<
     description: 'Field travel allowance, event funds, or petty cash advance',
     routedTo: 'Accounting First → Boss',
   },
+  liquidation: {
+    label: 'Cash Advance Liquidation',
+    shortLabel: 'Liquidation',
+    formCode: 'MQ-FIN-03',
+    colorClass: 'text-teal-800 bg-teal-50 ring-1 ring-teal-200/80',
+    bgSoft: 'bg-teal-600',
+    description: 'Settle a disbursed cash advance with itemized BIR receipts & refund/excess calc',
+    routedTo: 'Accounting First → Boss',
+  },
   other: {
     label: 'Other HR / Admin Request',
     shortLabel: 'Other Request',
@@ -122,7 +131,7 @@ export const REQUEST_TYPE_META: Record<
  */
 export function isReadyForBoss(r: FormRequest): boolean {
   if (r.boss_status !== 'pending') return false;
-  if (['rejected', 'cancelled'].includes(r.status)) return false;
+  if (['draft', 'needs_revision', 'rejected', 'cancelled'].includes(r.status)) return false;
   if (r.hr_status !== 'not_required' && !['endorsed', 'approved'].includes(r.hr_status)) {
     return false;
   }
@@ -139,6 +148,8 @@ export function isReadyForBoss(r: FormRequest): boolean {
  * Human-readable Stage-1 waiting message when a request hasn't reached Boss yet.
  */
 export function getBossWaitReason(r: FormRequest): string | null {
+  if (r.status === 'draft') return 'Saved as employee draft';
+  if (r.status === 'needs_revision') return 'Returned to employee for revision';
   if (r.boss_status !== 'pending' || ['rejected', 'cancelled'].includes(r.status)) return null;
   const needHr = r.hr_status === 'pending';
   const needAcct = r.accounting_status === 'pending';
@@ -148,14 +159,66 @@ export function getBossWaitReason(r: FormRequest): string | null {
   return null;
 }
 
+export interface CashAdvanceLiquidationState {
+  status: 'liquidated' | 'in_progress' | 'overdue' | 'unliquidated';
+  liquidation?: FormRequest;
+  daysOverdue?: number;
+  dueDate?: string;
+}
+
+/**
+ * Computes live liquidation state for a Cash Advance without mutating Boss-locked rows.
+ */
+export function getCashAdvanceLiquidationState(
+  caReq: FormRequest,
+  allRequests: FormRequest[]
+): CashAdvanceLiquidationState {
+  const childLiquidations = allRequests.filter(
+    (r) =>
+      r.request_type === 'liquidation' &&
+      r.parent_request_id === caReq.id &&
+      !['cancelled', 'rejected'].includes(r.status)
+  );
+  const completed = childLiquidations.find((r) => ['approved', 'paid'].includes(r.status));
+  if (completed) {
+    return { status: 'liquidated', liquidation: completed, dueDate: caReq.metadata?.liquidation_date };
+  }
+  const active = childLiquidations.find((r) => r.status !== 'draft') ?? childLiquidations[0];
+  if (active) {
+    return { status: 'in_progress', liquidation: active, dueDate: caReq.metadata?.liquidation_date };
+  }
+  const dueDate = caReq.metadata?.liquidation_date;
+  const isDisbursedOrApproved =
+    ['approved', 'paid'].includes(caReq.status) || caReq.accounting_status === 'paid';
+  if (isDisbursedOrApproved && dueDate) {
+    const due = new Date(`${dueDate}T23:59:59`);
+    const now = new Date();
+    if (!Number.isNaN(due.getTime()) && now > due) {
+      const daysOverdue = Math.max(1, Math.floor((now.getTime() - due.getTime()) / (1000 * 60 * 60 * 24)));
+      return { status: 'overdue', daysOverdue, dueDate };
+    }
+  }
+  return { status: 'unliquidated', dueDate };
+}
+
 export const STATUS_META: Record<
   RequestStatus,
   { label: string; badgeClass: string; dotClass: string }
 > = {
+  draft: {
+    label: 'Draft',
+    badgeClass: 'bg-slate-100 text-slate-700 ring-1 ring-slate-300',
+    dotClass: 'bg-slate-400',
+  },
   pending: {
     label: 'Pending Review',
     badgeClass: 'bg-amber-50 text-amber-800 ring-1 ring-amber-200',
     dotClass: 'bg-amber-500',
+  },
+  needs_revision: {
+    label: 'Needs Revision',
+    badgeClass: 'bg-orange-50 text-orange-800 ring-1 ring-orange-300',
+    dotClass: 'bg-orange-500',
   },
   hr_endorsed: {
     label: 'HR Endorsed',
@@ -225,6 +288,11 @@ export const SUBTYPE_OPTIONS: Record<RequestType, { value: string; label: string
     { value: 'travel_advance', label: 'Provincial Travel Allowance' },
     { value: 'event_advance', label: 'Event / Booth / Seminar Advance' },
     { value: 'petty_cash', label: 'Operational Petty Cash' },
+  ],
+  liquidation: [
+    { value: 'travel_liquidation', label: 'Provincial Travel Liquidation' },
+    { value: 'event_liquidation', label: 'Event / Booth / Seminar Liquidation' },
+    { value: 'petty_cash_liquidation', label: 'Operational Petty Cash Liquidation' },
   ],
   other: [
     { value: 'undertime', label: 'Undertime Permit' },

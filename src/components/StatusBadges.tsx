@@ -5,11 +5,13 @@ import {
   Briefcase,
   Banknote,
   FileText,
+  FileCheck2,
   CheckCircle2,
   XCircle,
   Hourglass,
   BadgeCheck,
   Minus,
+  RotateCcw,
 } from 'lucide-react';
 import { REQUEST_TYPE_META, STATUS_META, ROLE_META } from '../lib/constants';
 import type {
@@ -39,6 +41,8 @@ export function RequestTypeIcon({
       return <Briefcase className={className} />;
     case 'cash_advance':
       return <Banknote className={className} />;
+    case 'liquidation':
+      return <FileCheck2 className={className} />;
     default:
       return <FileText className={className} />;
   }
@@ -107,6 +111,14 @@ export function StepPill({
       <span className="inline-flex items-center gap-1 rounded-md bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet-700 ring-1 ring-violet-200/70">
         <BadgeCheck className="h-3 w-3" />
         {label}: {state === 'endorsed' ? 'Endorsed' : 'Verified'}
+      </span>
+    );
+  }
+  if (state === 'revision_requested') {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-md bg-orange-50 px-2 py-0.5 text-[11px] font-semibold text-orange-800 ring-1 ring-orange-200/80">
+        <RotateCcw className="h-3 w-3" />
+        {label}: Needs Revision
       </span>
     );
   }

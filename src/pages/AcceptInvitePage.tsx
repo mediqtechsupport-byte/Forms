@@ -147,24 +147,24 @@ export function AcceptInvitePage() {
       <div className="w-full max-w-xl overflow-hidden rounded-[28px] border border-[#203456] bg-[#11213c] shadow-[0_28px_70px_rgba(0,0,0,0.7)]">
         {/* Midnight Navy Brand Header */}
         <div
-          className="border-b border-[#203456] px-6 py-6 text-[#f5efe4] sm:px-8"
+          className="border-b border-[#203456] px-5 py-5 text-[#f5efe4] sm:px-8 sm:py-6"
           style={{
             background:
               'radial-gradient(110% 130% at 92% 8%, rgba(217,199,167,0.16), transparent 55%), linear-gradient(145deg, #163362 0%, #0f2942 55%, #071329 100%)',
           }}
         >
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center justify-between gap-2.5">
             <img
               src="./brand/mediq-logo-white.png"
               alt="MediQ Pharma"
-              className="h-8 w-auto object-contain"
+              className="h-6 w-auto shrink-0 object-contain sm:h-8"
             />
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1 text-[11px] font-bold text-[#e5d5b7]">
-              <ShieldCheck className="h-3.5 w-3.5" />
+            <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-white/12 px-2.5 py-1 text-[10px] font-bold text-[#e5d5b7] sm:px-3 sm:text-[11px]">
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
               Official Portal Invitation
             </span>
           </div>
-          <h1 className="mt-5 text-2xl font-bold tracking-[-0.025em] text-[#f5efe4]">
+          <h1 className="mt-4 text-[22px] font-bold leading-snug tracking-[-0.025em] text-[#f5efe4] sm:mt-5 sm:text-2xl">
             Accept Your MediQ Portal Invitation
           </h1>
           <p className="mt-1.5 text-xs leading-relaxed text-[#b7afa2] sm:text-sm">
@@ -174,7 +174,7 @@ export function AcceptInvitePage() {
         </div>
 
         {/* Body */}
-        <div className="p-6 sm:p-8">
+        <div className="p-5 sm:p-8">
           {loading ? (
             <div className="flex flex-col items-center justify-center gap-3 py-12 text-center">
               <Loader2 className="h-8 w-8 animate-spin text-[#d9c7a7]" />
@@ -191,7 +191,7 @@ export function AcceptInvitePage() {
               </div>
               <Link
                 to="/"
-                className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-b from-[#29508f] to-[#142e5c] px-5 py-2.5 text-xs font-bold text-[#f7f2e8]"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-gradient-to-b from-[#29508f] to-[#142e5c] px-5 py-2.5 text-xs font-bold text-[#f7f2e8]"
               >
                 Go to MediQ Portal Hub
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -209,7 +209,7 @@ export function AcceptInvitePage() {
               </div>
               <Link
                 to="/"
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#283f66] bg-[#11213c] px-5 py-2 text-xs font-bold text-[#e5d5b7]"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#283f66] bg-[#11213c] px-5 py-2.5 text-xs font-bold text-[#e5d5b7]"
               >
                 Return to Portal Hub
               </Link>
@@ -228,7 +228,7 @@ export function AcceptInvitePage() {
               </div>
               <Link
                 to={`/${invite.role}/login`}
-                className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-b from-[#29508f] to-[#142e5c] px-5 py-2.5 text-xs font-bold text-[#f7f2e8]"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-gradient-to-b from-[#29508f] to-[#142e5c] px-5 py-2.5 text-xs font-bold text-[#f7f2e8]"
               >
                 Sign In to {ROLE_META[invite.role].label} Portal
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -248,7 +248,7 @@ export function AcceptInvitePage() {
               </div>
               <Link
                 to="/"
-                className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-b from-[#29508f] to-[#142e5c] px-5 py-2.5 text-xs font-bold text-[#f7f2e8]"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-gradient-to-b from-[#29508f] to-[#142e5c] px-5 py-2.5 text-xs font-bold text-[#f7f2e8]"
               >
                 Go to Portal Hub
               </Link>

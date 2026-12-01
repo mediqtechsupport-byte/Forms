@@ -705,44 +705,44 @@ export function EmployeeHistoryExportModal({
   };
 
   const inputCls =
-    'w-full rounded-[14px] border border-[#dfd5c5] bg-white px-3.5 py-2.5 text-sm text-[#0d1c36] placeholder:text-[#8a8478] outline-none transition focus:border-[#163362] focus:ring-2 focus:ring-[#163362]/15';
+    'w-full rounded-[14px] border border-border bg-muted px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/70 outline-none transition focus:border-[var(--fy-text)] focus:ring-2 focus:ring-[var(--fy-soft)]';
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-[#071329]/65 p-0 pt-6 backdrop-blur-sm sm:items-center sm:p-5"
+      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-[#060e1c]/75 p-0 pt-6 backdrop-blur-sm sm:items-center sm:p-5"
       style={{ fontFamily: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif" }}
     >
-      <div className="relative flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-t-[26px] border border-[#dfd5c5] bg-[#f4efe6] shadow-[0_28px_70px_rgba(7,19,41,0.38)] sm:rounded-[28px]">
+      <div className="relative flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-t-[26px] border border-border bg-muted text-foreground shadow-[0_28px_70px_rgba(0,0,0,0.6)] sm:rounded-[28px]">
         {/* Dark Navy Swirl Modal Header */}
         <div
-          className="relative flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-[#f5efe4] sm:px-6 sm:py-5"
+          className="relative flex flex-wrap items-center justify-between gap-3 px-4 py-4 text-[#f5efe4] sm:px-6 sm:py-5"
           style={{
             background:
               'radial-gradient(120% 130% at 96% 8%, rgba(230,216,191,0.18), transparent 52%), linear-gradient(145deg, #163362 0%, #0f2344 55%, #071329 100%)',
           }}
         >
-          <div className="flex min-w-0 items-center gap-3.5">
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#f5efe4]/14 text-[#e6d8bf]">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-[#f5efe4]/14 text-[#e6d8bf] sm:h-11 sm:w-11">
               <Archive className="h-5 w-5" />
             </span>
             <div className="min-w-0">
-              <p className="text-[10.5px] font-bold tracking-[0.12em] text-[#dfd0b6] uppercase">
+              <p className="truncate text-[10px] font-bold tracking-[0.1em] text-[#dfd0b6] uppercase sm:text-[10.5px]">
                 {portalRole === 'boss' ? 'Boss Executive Archive' : 'HR Admin Archive'} · Print &amp;
-                Database Backup
+                DB Backup
               </p>
-              <h2 className="truncate text-lg font-bold tracking-[-0.02em] text-[#fdfbf7] sm:text-xl">
+              <h2 className="truncate text-base font-bold tracking-[-0.02em] text-[#fdfbf7] sm:text-xl">
                 Export Employee Request History
               </h2>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
             {/* Switcher Tabs */}
-            <div className="inline-flex rounded-full bg-white/10 p-1 text-xs">
+            <div className="inline-flex flex-1 rounded-full bg-white/10 p-1 text-xs sm:flex-none">
               <button
                 type="button"
                 onClick={() => setTab('builder')}
-                className={`cursor-pointer rounded-full px-3.5 py-1.5 font-semibold transition ${
+                className={`flex-1 cursor-pointer whitespace-nowrap rounded-full px-3 py-1.5 font-semibold transition sm:flex-none sm:px-3.5 ${
                   tab === 'builder'
                     ? 'bg-[#f5efe4] text-[#0b1933]'
                     : 'text-[#e6d8bf] hover:text-white'
@@ -753,14 +753,14 @@ export function EmployeeHistoryExportModal({
               <button
                 type="button"
                 onClick={() => setTab('archives')}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 font-semibold transition ${
+                className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 font-semibold transition sm:flex-none sm:px-3.5 ${
                   tab === 'archives'
                     ? 'bg-[#f5efe4] text-[#0b1933]'
                     : 'text-[#e6d8bf] hover:text-white'
                 }`}
               >
                 <Database className="h-3.5 w-3.5" />
-                Saved in DB ({archives.length})
+                Saved ({archives.length})
               </button>
             </div>
 
@@ -768,7 +768,7 @@ export function EmployeeHistoryExportModal({
               type="button"
               onClick={onClose}
               aria-label="Close export modal"
-              className="grid h-9 w-9 cursor-pointer place-items-center rounded-full bg-white/10 text-[#f5efe4] transition hover:bg-white/20"
+              className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full bg-white/10 text-[#f5efe4] transition hover:bg-white/20"
             >
               <X className="h-4 w-4" />
             </button>
@@ -780,18 +780,18 @@ export function EmployeeHistoryExportModal({
           {tab === 'builder' ? (
             <div className="space-y-4">
               {/* Filter Builder Card */}
-              <div className="rounded-[20px] border border-[#dfd5c5] bg-[#fdfbf7] p-4 sm:p-5">
+              <div className="rounded-[20px] border border-border bg-card p-4 sm:p-5">
                 <div className="mb-3.5 flex items-center gap-2">
-                  <span className="grid h-6 w-6 place-items-center rounded-full bg-[#163362] text-[11px] font-bold text-[#f5efe4]">
+                  <span className="grid h-6 w-6 place-items-center rounded-full bg-[var(--fy-soft)] text-[11px] font-bold text-[var(--fy-text)]">
                     01
                   </span>
-                  <h3 className="text-sm font-bold text-[#0d1c36]">
+                  <h3 className="text-sm font-bold text-foreground">
                     Select Employee &amp; History Scope
                   </h3>
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <label className="grid gap-1.5 text-xs font-semibold text-[#5c5951] sm:col-span-2">
+                  <label className="grid gap-1.5 text-xs font-semibold text-muted-foreground sm:col-span-2">
                     Employee *
                     <select
                       value={selectedEmpId}
@@ -809,7 +809,7 @@ export function EmployeeHistoryExportModal({
                     </select>
                   </label>
 
-                  <label className="grid gap-1.5 text-xs font-semibold text-[#5c5951]">
+                  <label className="grid gap-1.5 text-xs font-semibold text-muted-foreground">
                     Approval Status
                     <select
                       value={statusFilter}
@@ -823,7 +823,7 @@ export function EmployeeHistoryExportModal({
                     </select>
                   </label>
 
-                  <label className="grid gap-1.5 text-xs font-semibold text-[#5c5951]">
+                  <label className="grid gap-1.5 text-xs font-semibold text-muted-foreground">
                     Form Type
                     <select
                       value={typeFilter}
@@ -836,11 +836,12 @@ export function EmployeeHistoryExportModal({
                       <option value="reimbursement">Expense Reimbursement</option>
                       <option value="official_business">Official Business</option>
                       <option value="cash_advance">Cash Advance</option>
+                  <option value="liquidation">Cash Advance Liquidation</option>
                       <option value="other">Other HR / Admin</option>
                     </select>
                   </label>
 
-                  <label className="grid gap-1.5 text-xs font-semibold text-[#5c5951]">
+                  <label className="grid gap-1.5 text-xs font-semibold text-muted-foreground">
                     From Date (Optional)
                     <input
                       type="date"
@@ -850,7 +851,7 @@ export function EmployeeHistoryExportModal({
                     />
                   </label>
 
-                  <label className="grid gap-1.5 text-xs font-semibold text-[#5c5951]">
+                  <label className="grid gap-1.5 text-xs font-semibold text-muted-foreground">
                     To Date (Optional)
                     <input
                       type="date"
@@ -860,7 +861,7 @@ export function EmployeeHistoryExportModal({
                     />
                   </label>
 
-                  <label className="grid gap-1.5 text-xs font-semibold text-[#5c5951] sm:col-span-2">
+                  <label className="grid gap-1.5 text-xs font-semibold text-muted-foreground sm:col-span-2">
                     Archive Report Title
                     <input
                       type="text"
@@ -872,7 +873,7 @@ export function EmployeeHistoryExportModal({
                   </label>
                 </div>
 
-                <label className="mt-3 grid gap-1.5 text-xs font-semibold text-[#5c5951]">
+                <label className="mt-3 grid gap-1.5 text-xs font-semibold text-muted-foreground">
                   Audit / Archive Notes (Optional — saved to Supabase &amp; printed on PDF)
                   <input
                     type="text"
@@ -923,18 +924,18 @@ export function EmployeeHistoryExportModal({
               </div>
 
               {lastSavedCode && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-900">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/12 px-4 py-2.5 text-xs text-foreground">
                   <span className="inline-flex items-center gap-2 font-semibold">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-700" />
+                    <CheckCircle2 className="h-4 w-4 text-emerald-500" />
                     Saved permanently in Supabase Database as{' '}
-                    <span className="rounded bg-emerald-200/70 px-1.5 py-0.5 font-mono font-bold">
+                    <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 font-mono font-bold text-emerald-400">
                       {lastSavedCode}
                     </span>
                   </span>
                   <button
                     type="button"
                     onClick={() => setTab('archives')}
-                    className="cursor-pointer font-bold underline"
+                    className="cursor-pointer font-bold text-[var(--fy-text)] underline"
                   >
                     View Saved Archives →
                   </button>
@@ -942,28 +943,28 @@ export function EmployeeHistoryExportModal({
               )}
 
               {/* Live History Preview Table */}
-              <div className="overflow-hidden rounded-[20px] border border-[#dfd5c5] bg-[#fdfbf7]">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd5c5] bg-[#f4efe6]/70 px-4 py-3">
+              <div className="overflow-hidden rounded-[20px] border border-border bg-card">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/70 px-4 py-3">
                   <div className="flex items-center gap-2">
-                    <Filter className="h-4 w-4 text-[#163362]" />
-                    <span className="text-xs font-bold text-[#0d1c36]">
+                    <Filter className="h-4 w-4 text-[var(--fy-text)]" />
+                    <span className="text-xs font-bold text-foreground">
                       Export Preview ({snapshotRows.length}{' '}
                       {snapshotRows.length === 1 ? 'request' : 'requests'})
                     </span>
                   </div>
-                  <span className="text-[11px] text-[#646159]">
+                  <span className="text-[11px] text-muted-foreground">
                     Includes full HR, Accounting &amp; Boss sign-off details
                   </span>
                 </div>
 
                 <div className="max-h-[260px] overflow-auto">
                   {snapshotRows.length === 0 ? (
-                    <div className="p-8 text-center text-xs text-[#646159]">
+                    <div className="p-8 text-center text-xs text-muted-foreground">
                       No requests match the selected employee and filter criteria.
                     </div>
                   ) : (
-                    <table className="w-full text-left text-xs">
-                      <thead className="sticky top-0 bg-[#f4efe6] text-[10.5px] font-bold tracking-wider text-[#5c5951] uppercase">
+                    <table className="w-full min-w-[540px] text-left text-xs">
+                      <thead className="sticky top-0 bg-muted text-[10.5px] font-bold tracking-wider text-muted-foreground uppercase">
                         <tr>
                           <th className="px-3.5 py-2.5">Ref #</th>
                           <th className="px-3.5 py-2.5">Employee</th>
@@ -972,30 +973,30 @@ export function EmployeeHistoryExportModal({
                           <th className="px-3.5 py-2.5 text-right">Status</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#ebe3d6]">
+                      <tbody className="divide-y divide-border/70">
                         {snapshotRows.map((row) => (
-                          <tr key={row.reference_no} className="hover:bg-[#f4efe6]/50">
-                            <td className="whitespace-nowrap px-3.5 py-2.5 font-mono font-bold text-[#0f2344]">
+                          <tr key={row.reference_no} className="hover:bg-muted/40">
+                            <td className="whitespace-nowrap px-3.5 py-2.5 font-mono font-bold text-[var(--fy-text)]">
                               {row.reference_no}
-                              <div className="font-sans text-[10.5px] font-normal text-[#7a7469]">
+                              <div className="font-sans text-[10.5px] font-normal text-muted-foreground">
                                 {formatDate(row.created_at)}
                               </div>
                             </td>
                             <td className="px-3.5 py-2.5">
-                              <div className="font-semibold text-[#0d1c36]">
+                              <div className="font-semibold text-foreground">
                                 {row.employee_name}
                               </div>
-                              <div className="text-[10.5px] text-[#7a7469]">
+                              <div className="text-[10.5px] text-muted-foreground">
                                 {row.employee_code} · {row.department}
                               </div>
                             </td>
                             <td className="px-3.5 py-2.5">
-                              <div className="font-semibold text-[#0d1c36]">{row.title}</div>
-                              <div className="text-[10.5px] text-[#7a7469]">
+                              <div className="font-semibold text-foreground">{row.title}</div>
+                              <div className="text-[10.5px] text-muted-foreground">
                                 {row.request_type_label} · {row.subtype_label}
                               </div>
                             </td>
-                            <td className="whitespace-nowrap px-3.5 py-2.5 text-[#5c5951]">
+                            <td className="whitespace-nowrap px-3.5 py-2.5 text-muted-foreground">
                               {row.amount != null
                                 ? formatPHP(row.amount)
                                 : row.total_days != null
@@ -1005,7 +1006,7 @@ export function EmployeeHistoryExportModal({
                                     : '—'}
                             </td>
                             <td className="whitespace-nowrap px-3.5 py-2.5 text-right">
-                              <span className="inline-flex items-center gap-1 rounded-full border border-[#dfd5c5] bg-white px-2.5 py-0.5 text-[10.5px] font-semibold text-[#0f2344]">
+                              <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2.5 py-0.5 text-[10.5px] font-semibold text-foreground">
                                 {row.boss_status === 'approved' && <Lock className="h-2.5 w-2.5" />}
                                 {STATUS_META[row.status]?.label ?? row.status}
                               </span>
@@ -1023,10 +1024,10 @@ export function EmployeeHistoryExportModal({
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-bold text-[#0d1c36]">
+                  <h3 className="text-sm font-bold text-foreground">
                     Permanent Database Export Archives
                   </h3>
-                  <p className="text-xs text-[#646159]">
+                  <p className="text-xs text-muted-foreground">
                     Every saved export is stored immutably in Supabase (
                     <span className="font-mono">history_export_archives</span>) — re-print PDF or
                     re-download CSV anytime.
@@ -1036,7 +1037,7 @@ export function EmployeeHistoryExportModal({
                   type="button"
                   onClick={() => void loadArchives()}
                   disabled={loadingArchives}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#dfd5c5] bg-[#fdfbf7] px-3.5 py-1.5 text-xs font-semibold text-[#0f2344] transition hover:border-[#163362]"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-semibold text-foreground transition hover:border-[var(--fy-text)]"
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${loadingArchives ? 'animate-spin' : ''}`} />
                   Refresh
@@ -1044,17 +1045,17 @@ export function EmployeeHistoryExportModal({
               </div>
 
               {loadingArchives ? (
-                <div className="flex items-center justify-center gap-2 rounded-[20px] border border-[#dfd5c5] bg-[#fdfbf7] p-10 text-xs text-[#646159]">
-                  <Loader2 className="h-4 w-4 animate-spin text-[#163362]" />
+                <div className="flex items-center justify-center gap-2 rounded-[20px] border border-border bg-card p-10 text-xs text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin text-[var(--fy-text)]" />
                   Loading saved database archives...
                 </div>
               ) : archives.length === 0 ? (
-                <div className="rounded-[20px] border border-[#dfd5c5] bg-[#fdfbf7] p-10 text-center">
-                  <Database className="mx-auto h-8 w-8 text-[#8a8478]" />
-                  <p className="mt-2.5 text-sm font-semibold text-[#0d1c36]">
+                <div className="rounded-[20px] border border-border bg-card p-10 text-center">
+                  <Database className="mx-auto h-8 w-8 text-muted-foreground" />
+                  <p className="mt-2.5 text-sm font-semibold text-foreground">
                     No database archives saved yet
                   </p>
-                  <p className="mt-1 text-xs text-[#646159]">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     Use the &ldquo;Export &amp; Print&rdquo; tab to save an employee&apos;s request
                     history directly into Supabase.
                   </p>
@@ -1064,36 +1065,36 @@ export function EmployeeHistoryExportModal({
                   {archives.map((arc) => (
                     <div
                       key={arc.id}
-                      className="flex flex-col justify-between gap-3 rounded-[20px] border border-[#dfd5c5] bg-[#fdfbf7] p-4 sm:flex-row sm:items-center"
+                      className="flex flex-col justify-between gap-3 rounded-[20px] border border-border bg-card p-4 sm:flex-row sm:items-center"
                     >
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded-full bg-[#163362] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#f5efe4]">
+                          <span className="rounded-full bg-[var(--fy-soft)] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[var(--fy-text)]">
                             {arc.archive_code}
                           </span>
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[#ede6d8] px-2 py-0.5 text-[10.5px] font-semibold text-[#0f2344]">
+                          <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[10.5px] font-semibold text-foreground">
                             <Lock className="h-2.5 w-2.5" />
                             Immutable DB Snapshot
                           </span>
-                          <span className="text-[11px] text-[#7a7469]">
+                          <span className="text-[11px] text-muted-foreground">
                             {formatDateTime(arc.created_at)}
                           </span>
                         </div>
-                        <p className="truncate text-sm font-bold text-[#0d1c36]">
+                        <p className="truncate text-sm font-bold text-foreground">
                           {arc.report_title}
                         </p>
-                        <p className="text-xs text-[#5c5951]">
-                          <UserRound className="mr-1 inline h-3.5 w-3.5 text-[#163362]" />
+                        <p className="text-xs text-muted-foreground">
+                          <UserRound className="mr-1 inline h-3.5 w-3.5 text-[var(--fy-text)]" />
                           {arc.target_employee_name}
                           {arc.target_employee_code ? ` (${arc.target_employee_code})` : ''} ·{' '}
-                          <strong>{arc.record_count}</strong>{' '}
+                          <strong className="text-foreground">{arc.record_count}</strong>{' '}
                           {arc.record_count === 1 ? 'form' : 'forms'} ·{' '}
                           {Number(arc.total_leave_days).toFixed(1)}d LV ·{' '}
                           {Number(arc.total_ot_hours).toFixed(1)}h OT ·{' '}
                           {formatPHP(Number(arc.total_amount))}
                         </p>
-                        <p className="text-[11px] text-[#7a7469]">
-                          Archived by {arc.exported_by_name} ({arc.exported_by_role.toUpperCase()})
+                        <p className="text-[11px] text-muted-foreground">
+                          Archived by {arc.exported_by_name}
                           {arc.notes ? ` · Note: "${arc.notes}"` : ''}
                         </p>
                       </div>
@@ -1117,7 +1118,7 @@ export function EmployeeHistoryExportModal({
                               totalAmount: Number(arc.total_amount),
                             })
                           }
-                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-b from-[#163362] to-[#071329] px-3.5 py-2 text-xs font-semibold text-[#f7f2e8] transition hover:brightness-110"
+                          className="fy-primary inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition hover:brightness-110"
                         >
                           <Printer className="h-3.5 w-3.5" />
                           Print PDF
@@ -1130,7 +1131,7 @@ export function EmployeeHistoryExportModal({
                               arc.snapshot_rows ?? []
                             )
                           }
-                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#dfd5c5] bg-white px-3.5 py-2 text-xs font-semibold text-[#0f2344] transition hover:border-[#163362]"
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-muted px-3.5 py-2 text-xs font-semibold text-foreground transition hover:border-[var(--fy-text)]"
                         >
                           <Download className="h-3.5 w-3.5" />
                           CSV
@@ -1146,45 +1147,45 @@ export function EmployeeHistoryExportModal({
 
         {/* Sticky Footer Bar */}
         {tab === 'builder' && (
-          <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[#dfd5c5] bg-[#fdfbf7] px-4 py-3.5 sm:px-6">
+          <div className="flex flex-col gap-2 border-t border-border bg-card px-4 py-3 pb-[calc(12px+env(safe-area-inset-bottom))] sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-6 sm:py-3.5">
             <button
               type="button"
               onClick={handlePrintPreviewOnly}
               disabled={saving}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#dfd5c5] bg-[#f4efe6] px-3.5 py-2 text-xs font-semibold text-[#5c5951] transition hover:border-[#163362] hover:text-[#0d1c36] disabled:opacity-60"
+              className="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-full border border-border bg-muted px-3.5 py-2 text-xs font-semibold text-muted-foreground transition hover:border-[var(--fy-text)] hover:text-foreground disabled:opacity-60"
             >
               <FileText className="h-3.5 w-3.5" />
               Print Preview Only
             </button>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
               <button
                 type="button"
                 disabled={saving}
                 onClick={() => void handleDownloadCsv(true)}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#dfd5c5] bg-white px-4 py-2 text-xs font-semibold text-[#0f2344] transition hover:border-[#163362] disabled:opacity-60"
+                className="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-full border border-border bg-muted px-3.5 py-2 text-xs font-semibold text-foreground transition hover:border-[var(--fy-text)] disabled:opacity-60"
               >
                 <FileSpreadsheet className="h-3.5 w-3.5" />
-                Save DB + CSV
+                Save + CSV
               </button>
               <button
                 type="button"
                 disabled={saving}
                 onClick={() => void saveSnapshot()}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#163362]/30 bg-[#ede6d8] px-4 py-2 text-xs font-bold text-[#0f2344] transition hover:bg-[#e2d7c3] disabled:opacity-60"
+                className="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-full border border-border bg-[var(--fy-soft)] px-3.5 py-2 text-xs font-bold text-[var(--fy-text)] transition hover:brightness-110 disabled:opacity-60"
               >
                 {saving ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
                   <Database className="h-3.5 w-3.5" />
                 )}
-                Save to Database
+                Save to DB
               </button>
               <button
                 type="button"
                 disabled={saving}
                 onClick={() => void handleSaveAndPrint()}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-b from-[#163362] to-[#071329] px-5 py-2 text-xs font-bold text-[#f7f2e8] shadow-[0_6px_16px_rgba(7,19,41,0.22)] transition hover:brightness-110 disabled:opacity-60"
+                className="fy-primary col-span-2 inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-1.5 rounded-full px-5 py-2 text-xs font-bold shadow-[0_6px_16px_rgba(0,0,0,0.28)] transition hover:brightness-110 disabled:opacity-60 sm:col-span-1"
               >
                 {saving ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />

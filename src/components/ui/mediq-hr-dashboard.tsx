@@ -10,7 +10,6 @@ import {
   type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
-  type RefObject,
 } from "react";
 import {
   AnimatePresence,
@@ -26,8 +25,8 @@ import {
 import {
   AlertTriangle,
   ArrowUpRight,
-  Bell,
   Building2,
+  CalendarDays,
   Check,
   CheckCircle2,
   ClipboardList,
@@ -64,9 +63,11 @@ import {
 } from "@/lib/constants";
 import { CreateAccountCard } from "@/components/CreateAccountCard";
 import { EmployeeHistoryExportModal } from "@/components/EmployeeHistoryExportModal";
+import { PortalNotificationBell } from "@/components/PortalNotificationBell";
 import { ProfileAvatarUploader } from "@/components/ProfileAvatarUploader";
 import { SignaturePad } from "@/components/SignaturePad";
 import { RequestTypeBadge, RequestTypeIcon, RoleBadge } from "@/components/StatusBadges";
+import { TeamCoverageCalendar } from "@/components/TeamCoverageCalendar";
 import { EmployeeFormsDatatable } from "@/components/ui/employee-forms-datatable";
 import {
   ActiveSearchBanner,
@@ -86,7 +87,7 @@ import type {
 
 /* ------------------------------------------------------------------ types */
 
-type HrView = "dashboard" | "queue" | "employees" | "memos" | "settings";
+type HrView = "dashboard" | "queue" | "calendar" | "employees" | "memos" | "settings";
 type Theme = "light" | "dark";
 type HrQueueFilter = "all" | "pending" | "leave" | "overtime" | "other";
 type SetTab = "profile" | "departments" | "look";
@@ -135,6 +136,7 @@ const NAV_GROUPS: { id: string; label: string; items: NavItem[] }[] = [
     items: [
       { id: "dashboard", label: "Overview", icon: LayoutDashboard },
       { id: "queue", label: "HR Forms Queue", icon: ClipboardList },
+      { id: "calendar", label: "Team Calendar", icon: CalendarDays },
       { id: "employees", label: "Staff & Credits", icon: Users },
       { id: "memos", label: "Company Memos", icon: Megaphone },
     ],
@@ -218,11 +220,12 @@ const STYLE = `
 .fy-hatch{background:repeating-linear-gradient(-45deg,var(--fy-hatch) 0 2.4px,transparent 2.4px 8px);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--fy-hatch) 40%,transparent)}
 .fy-sw-hatch{background:repeating-linear-gradient(-45deg,var(--fy-hatch) 0 2px,transparent 2px 5px);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--fy-hatch) 45%,transparent)}
 .fy-stem::after{content:"";position:absolute;left:50%;top:100%;width:1px;height:10px;transform:translateX(-50%);background:var(--fy-hatch)}
-.fy-grid{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);
-  grid-template-areas:"s1" "s2" "s3" "s4" "an" "re" "pr" "tm" "pg" "tr"}
+.fy-grid{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-template-areas:"s1 s2" "s3 s4" "an an" "re re" "pr pr" "tm tm" "pg pg" "tr tr"}
 .fy-side{display:contents}
-@media (min-width:480px){.fy-grid{grid-template-columns:repeat(2,minmax(0,1fr));
-  grid-template-areas:"s1 s2" "s3 s4" "an an" "re re" "pr pr" "tm tm" "pg pg" "tr tr"}}
+@media (max-width:339px){.fy-grid{grid-template-columns:minmax(0,1fr);
+  grid-template-areas:"s1" "s2" "s3" "s4" "an" "re" "pr" "tm" "pg" "tr"}}
+@media (min-width:640px){.fy-grid{gap:12px}}
 @media (min-width:768px){.fy-grid{gap:16px;grid-template-areas:"s1 s2" "s3 s4" "an an" "re pr" "tm tm" "pg tr"}}
 @media (min-width:1280px){
   .fy-grid{grid-template-columns:repeat(12,minmax(0,1fr));grid-template-areas:
@@ -269,7 +272,7 @@ const rowV: Variants = {
 function BrandMark({ dark }: { dark: boolean }) {
   return (
     <span
-      className={`grid h-10 w-10 flex-none place-items-center overflow-hidden rounded-[12px] p-1.5 shadow-[inset_0_0_0_1px_var(--border)] ${
+      className={`grid h-9 w-9 flex-none place-items-center overflow-hidden rounded-[11px] p-1.5 shadow-[inset_0_0_0_1px_var(--border)] sm:h-10 sm:w-10 sm:rounded-[12px] ${
         dark ? "bg-white/10" : "bg-card"
       }`}
     >
@@ -368,7 +371,7 @@ function Magnetic({
         mx.set(0);
         my.set(0);
       }}
-      className={`fy-focus inline-flex h-12 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full px-5 text-[14.5px] font-medium transition-[background-color,box-shadow,color] duration-200 ${className}`}
+      className={`fy-focus inline-flex h-11 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 text-[13.5px] font-medium transition-[background-color,box-shadow,color] duration-200 sm:h-12 sm:px-5 sm:text-[14.5px] ${className}`}
     >
       {children}
     </motion.button>
@@ -620,35 +623,35 @@ function StatCard({
           onOpen();
         }
       }}
-      className={`fy-focus group relative flex min-h-[150px] min-w-0 cursor-pointer flex-col rounded-[20px] bg-card p-[18px] shadow-[var(--fy-shadow)] sm:p-5 xl:min-h-[164px] ${
+      className={`fy-focus group relative flex min-h-[126px] min-w-0 cursor-pointer flex-col rounded-[18px] bg-card p-3.5 shadow-[var(--fy-shadow)] sm:min-h-[150px] sm:rounded-[20px] sm:p-5 xl:min-h-[164px] ${
         hero ? "fy-hero" : ""
       }`}
     >
-      <div className="flex items-start justify-between gap-2.5">
-        <h2 className="text-[14.5px] font-medium tracking-[-0.015em] sm:text-[16.5px]">
+      <div className="flex items-start justify-between gap-2">
+        <h2 className="text-[13px] font-medium leading-snug tracking-[-0.015em] sm:text-[16.5px]">
           {title}
         </h2>
         <span
           aria-hidden="true"
-          className={`grid h-[30px] w-[30px] flex-none place-items-center rounded-full transition-[transform,background-color,color] duration-300 [transition-timing-function:cubic-bezier(.22,1,.36,1)] group-hover:rotate-45 sm:h-[38px] sm:w-[38px] ${
+          className={`grid h-[26px] w-[26px] flex-none place-items-center rounded-full transition-[transform,background-color,color] duration-300 [transition-timing-function:cubic-bezier(.22,1,.36,1)] group-hover:rotate-45 sm:h-[38px] sm:w-[38px] ${
             hero
               ? "bg-[#f5efe4] text-[#0b1933] group-hover:bg-[#e6d8bf]"
               : "shadow-[inset_0_0_0_1.5px_currentColor] group-hover:bg-foreground group-hover:text-card"
           }`}
         >
-          <ArrowUpRight className="h-4 w-4 sm:h-5 sm:w-5" />
+          <ArrowUpRight className="h-3.5 w-3.5 sm:h-5 sm:w-5" />
         </span>
       </div>
-      <p className="mb-2 mt-auto pt-3 text-[40px] font-semibold leading-none tracking-[-0.04em] sm:text-[48px]">
+      <p className="mb-1.5 mt-auto pt-2.5 text-[32px] font-semibold leading-none tracking-[-0.04em] sm:mb-2 sm:pt-3 sm:text-[48px]">
         <CountUp value={value} />
       </p>
       <p
-        className={`flex items-center gap-2 text-[11.5px] sm:text-[13px] ${
+        className={`flex items-center gap-1.5 text-[11px] sm:gap-2 sm:text-[13px] ${
           hero ? "text-[#e6d8bf]" : "text-muted-foreground"
         }`}
       >
         {badge ? (
-          <span className="inline-flex items-center rounded-[5px] px-1.5 text-[10.5px] leading-4 shadow-[inset_0_0_0_1px_currentColor]">
+          <span className="inline-flex shrink-0 items-center rounded-[5px] px-1.5 text-[10px] leading-4 shadow-[inset_0_0_0_1px_currentColor] sm:text-[10.5px]">
             {badge}
           </span>
         ) : null}
@@ -711,8 +714,10 @@ function HrFormsBarsCard({
       if (!c || !b || !t) return;
       const cr = c.getBoundingClientRect();
       const br = b.getBoundingClientRect();
+      const rawX = br.left + br.width / 2 - cr.left - t.offsetWidth / 2;
+      const clampedX = Math.max(8, Math.min(cr.width - t.offsetWidth - 8, rawX));
       setPos({
-        x: br.left + br.width / 2 - cr.left - t.offsetWidth / 2,
+        x: clampedX,
         y: br.top - cr.top - t.offsetHeight - 12,
       });
     };
@@ -1776,106 +1781,6 @@ function TabBar({
   );
 }
 
-function HrNotificationTray({
-  pendingHr,
-  readIds,
-  onMarkAllRead,
-  onInspect,
-  onClose,
-  bellRef,
-}: {
-  pendingHr: FormRequest[];
-  readIds: Set<string>;
-  onMarkAllRead: () => void;
-  onInspect: (req: FormRequest) => void;
-  onClose: () => void;
-  bellRef: RefObject<HTMLButtonElement | null>;
-}) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    const away = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node) && !bellRef.current?.contains(e.target as Node))
-        onClose();
-    };
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        onClose();
-        bellRef.current?.focus();
-      }
-    };
-    document.addEventListener("pointerdown", away);
-    document.addEventListener("keydown", key);
-    return () => {
-      document.removeEventListener("pointerdown", away);
-      document.removeEventListener("keydown", key);
-    };
-  }, [onClose, bellRef]);
-
-  return (
-    <motion.div
-      ref={ref}
-      role="dialog"
-      aria-label="Pending HR Notifications"
-      initial={{ opacity: 0, scale: 0.92, y: -8 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.96, y: -4, transition: { duration: 0.15 } }}
-      transition={{ type: "spring", bounce: 0, duration: 0.4 }}
-      className="fixed inset-x-3 top-[76px] z-50 origin-top-right rounded-[20px] bg-card p-4 shadow-[var(--fy-pop)] sm:absolute sm:inset-x-auto sm:right-[-8px] sm:top-[calc(100%+12px)] sm:w-[360px]"
-    >
-      <div className="mb-2.5 flex items-center justify-between">
-        <p className="font-semibold">Pending HR Review</p>
-        {pendingHr.length > 0 ? (
-          <button
-            type="button"
-            onClick={onMarkAllRead}
-            className="fy-focus cursor-pointer rounded-md text-[13px] font-semibold text-[var(--fy-text)] hover:underline hover:underline-offset-[3px]"
-          >
-            Mark read
-          </button>
-        ) : null}
-      </div>
-      {pendingHr.length === 0 ? (
-        <p className="rounded-[14px] bg-muted p-4 text-center text-xs text-muted-foreground">
-          All caught up — zero HR forms awaiting endorsement.
-        </p>
-      ) : (
-        <ul className="grid max-h-[340px] gap-1 overflow-y-auto">
-          {pendingHr.slice(0, 6).map((req) => (
-            <li key={req.id}>
-              <button
-                type="button"
-                onClick={() => {
-                  onInspect(req);
-                  onClose();
-                }}
-                className={`fy-focus flex w-full cursor-pointer items-start gap-3 rounded-[14px] p-2.5 text-left text-[13.5px] leading-[1.4] text-muted-foreground transition-colors hover:bg-muted ${
-                  !readIds.has(req.id) ? "bg-[var(--fy-soft)]" : ""
-                }`}
-              >
-                <AvatarCircle
-                  name={req.employee?.full_name || "Staff"}
-                  tint="#e6dac6"
-                  size={36}
-                  avatarUrl={req.employee?.avatar_url}
-                />
-                <span className="min-w-0 flex-1">
-                  <b className="font-semibold text-foreground">
-                    {req.employee?.full_name ?? "Staff"}
-                  </b>{" "}
-                  filed <b className="font-semibold text-foreground">{req.title}</b>
-                  <span className="mt-0.5 block text-xs text-[var(--fy-faint)]">
-                    {req.reference_no} · {formatDate(req.created_at)}
-                  </span>
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </motion.div>
-  );
-}
-
 /* ----------------------------------------------------------- main component */
 
 export function MediqHrDashboard({
@@ -1914,8 +1819,6 @@ export function MediqHrDashboard({
   const [view, setView] = useState<HrView>("dashboard");
   const [query, setQuery] = useState("");
   const [queueFilter, setQueueFilter] = useState<HrQueueFilter>("all");
-  const [tray, setTray] = useState(false);
-  const [readIds, setReadIds] = useState<Set<string>>(() => new Set());
   const [quickEndorsingId, setQuickEndorsingId] = useState<string | null>(null);
   const [editingBalanceId, setEditingBalanceId] = useState<string | null>(null);
   const [balDraft, setBalDraft] = useState({
@@ -1941,8 +1844,6 @@ export function MediqHrDashboard({
     setExportEmpId(empId);
     setExportOpen(true);
   };
-
-  const bellRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     try {
@@ -1973,7 +1874,6 @@ export function MediqHrDashboard({
   const say = (msg: string) => setToastMsg({ id: Date.now(), msg });
 
   const go = (v: HrView) => {
-    setTray(false);
     if (v === view) return;
     setView(v);
     if (typeof window !== "undefined") {
@@ -2099,8 +1999,6 @@ export function MediqHrDashboard({
     const src = pendingHrList.length > 0 ? pendingHrList : hrRequests;
     return src.filter((r) => matchesRequestSearch(r, q)).slice(0, 5);
   }, [pendingHrList, hrRequests, q]);
-
-  const hasUnread = pendingHrList.some((r) => !readIds.has(r.id));
 
   /* Live Actions */
   const handleQuickEndorse = async (req: FormRequest) => {
@@ -2277,13 +2175,13 @@ export function MediqHrDashboard({
                 viewAllLabel="View in HR Queue"
               />
 
-              <div className="ml-auto flex items-center gap-1.5 sm:gap-3">
+              <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-3">
                 <motion.button
                   type="button"
                   whileHover={{ y: -2 }}
                   onClick={() => setTheme(dark ? "light" : "dark")}
                   aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}
-                  className="fy-focus relative grid h-11 w-11 cursor-pointer place-items-center overflow-hidden rounded-full bg-card sm:h-12 sm:w-12"
+                  className="fy-focus relative grid h-10 w-10 cursor-pointer place-items-center overflow-hidden rounded-full bg-card sm:h-12 sm:w-12"
                 >
                   <AnimatePresence mode="wait" initial={false}>
                     <motion.span
@@ -2294,60 +2192,33 @@ export function MediqHrDashboard({
                       transition={{ duration: 0.25, ease: E_OUT }}
                     >
                       {dark ? (
-                        <Sun className="h-5 w-5" strokeWidth={1.8} />
+                        <Sun className="h-[18px] w-[18px] sm:h-5 sm:w-5" strokeWidth={1.8} />
                       ) : (
-                        <Moon className="h-5 w-5" strokeWidth={1.8} />
+                        <Moon className="h-[18px] w-[18px] sm:h-5 sm:w-5" strokeWidth={1.8} />
                       )}
                     </motion.span>
                   </AnimatePresence>
                 </motion.button>
 
-                <div className="sm:relative">
-                  <motion.button
-                    ref={bellRef}
-                    type="button"
-                    whileHover={{ y: -2 }}
-                    onClick={() => setTray((o) => !o)}
-                    aria-expanded={tray}
-                    aria-label="Pending HR notifications"
-                    className="fy-focus relative grid h-11 w-11 cursor-pointer place-items-center rounded-full bg-card sm:h-12 sm:w-12"
-                  >
-                    <Bell className="h-5 w-5" strokeWidth={1.8} />
-                    <AnimatePresence>
-                      {hasUnread ? (
-                        <motion.span
-                          initial={{ scale: 0 }}
-                          animate={{ scale: 1 }}
-                          exit={{ scale: 0 }}
-                          aria-hidden="true"
-                          className="absolute right-[11px] top-[10px] h-2 w-2 rounded-full bg-[var(--fy-rose)] shadow-[0_0_0_2px_var(--card)] sm:right-[13px] sm:top-3"
-                        />
-                      ) : null}
-                    </AnimatePresence>
-                  </motion.button>
-                  <AnimatePresence>
-                    {tray ? (
-                      <HrNotificationTray
-                        pendingHr={pendingHrList}
-                        readIds={readIds}
-                        bellRef={bellRef}
-                        onClose={() => setTray(false)}
-                        onMarkAllRead={() =>
-                          setReadIds(new Set(pendingHrList.map((r) => r.id)))
-                        }
-                        onInspect={onInspect}
-                      />
-                    ) : null}
-                  </AnimatePresence>
-                </div>
+                <PortalNotificationBell
+                  portalRole="hr"
+                  requests={requests}
+                  onInspect={onInspect}
+                  onOpenMemos={() => go("memos")}
+                />
 
                 <button
                   type="button"
                   onClick={() => go("settings")}
                   aria-label={`HR settings for ${fullName}`}
-                  className="fy-focus hidden cursor-pointer items-center gap-3 rounded-full py-0.5 pl-0.5 pr-2 text-left sm:flex"
+                  className="fy-focus flex cursor-pointer items-center gap-3 rounded-full p-0.5 text-left xl:pr-2"
                 >
-                  <AvatarCircle name={fullName} tint="#e6dac6" size={44} avatarUrl={currentUser?.avatar_url} />
+                  <span className="sm:hidden">
+                    <AvatarCircle name={fullName} tint="#e6dac6" size={38} avatarUrl={currentUser?.avatar_url} />
+                  </span>
+                  <span className="hidden sm:inline-flex">
+                    <AvatarCircle name={fullName} tint="#e6dac6" size={44} avatarUrl={currentUser?.avatar_url} />
+                  </span>
                   <span className="hidden xl:grid">
                     <span className="max-w-[180px] truncate text-[15px] font-medium leading-tight">
                       {fullName}
@@ -2363,7 +2234,7 @@ export function MediqHrDashboard({
             {/* Whole-Page Fluid Main Board */}
             <motion.main
               aria-labelledby={`fy-h-${view}`}
-              className="min-w-0 flex-1 rounded-[22px] bg-muted px-3 pb-28 pt-5 sm:rounded-[26px] sm:px-6 sm:pt-6 lg:pb-8"
+              className="min-w-0 flex-1 rounded-[22px] bg-muted px-3 pb-[calc(104px+env(safe-area-inset-bottom))] pt-5 sm:rounded-[26px] sm:px-6 sm:pt-6 lg:pb-8"
             >
               <AnimatePresence mode="wait">
                 <motion.div
@@ -2901,8 +2772,250 @@ export function MediqHrDashboard({
                               {new Date().getFullYear()}.
                             </p>
                           </div>
-                          <div className="overflow-x-auto">
-                            <table className="w-full text-left text-xs">
+                          {/* Mobile Employee Directory & Leave Cards (< md) */}
+                          <div className="divide-y divide-border/70 md:hidden">
+                            {filteredProfiles.map((emp) => {
+                              const bal = balanceMap.get(emp.id);
+                              const isEditing = editingBalanceId === emp.id;
+                              const vlRem =
+                                Number(bal?.vacation_total ?? 15) -
+                                Number(bal?.vacation_used ?? 0);
+                              const slRem =
+                                Number(bal?.sick_total ?? 15) - Number(bal?.sick_used ?? 0);
+                              const elRem =
+                                Number(bal?.emergency_total ?? 5) -
+                                Number(bal?.emergency_used ?? 0);
+
+                              return (
+                                <div key={emp.id} className="space-y-3 p-4">
+                                  <div className="flex items-start justify-between gap-2.5">
+                                    <div className="flex min-w-0 items-center gap-3">
+                                      <AvatarCircle
+                                        name={emp.full_name}
+                                        tint="#e6dac6"
+                                        size={38}
+                                        avatarUrl={emp.avatar_url}
+                                      />
+                                      <div className="min-w-0">
+                                        <p className="truncate text-sm font-semibold text-foreground">
+                                          <Highlight text={emp.full_name} q={q} />
+                                        </p>
+                                        <p className="truncate text-[11px] text-muted-foreground">
+                                          {emp.employee_code} · {emp.email}
+                                        </p>
+                                      </div>
+                                    </div>
+                                    <RoleBadge role={emp.role} />
+                                  </div>
+
+                                  <div className="grid grid-cols-2 gap-2">
+                                    <select
+                                      value={emp.department}
+                                      disabled={savingId === emp.id}
+                                      onChange={(e) =>
+                                        handleEmployeeMetaUpdate(emp, {
+                                          department: e.target.value,
+                                        })
+                                      }
+                                      aria-label={`Department for ${emp.full_name}`}
+                                      className="min-h-[36px] rounded-xl border border-border bg-muted px-2.5 py-1.5 text-xs text-foreground outline-none focus-visible:border-[var(--fy-600)]"
+                                    >
+                                      {DEPARTMENTS.map((d) => (
+                                        <option key={d} value={d}>
+                                          {d}
+                                        </option>
+                                      ))}
+                                    </select>
+                                    {emp.role === "boss" && currentUser?.role !== "boss" ? (
+                                      <div className="flex items-center justify-center rounded-xl border border-border bg-muted px-2.5 text-xs font-semibold text-muted-foreground">
+                                        Executive Locked
+                                      </div>
+                                    ) : (
+                                      <select
+                                        value={emp.role}
+                                        disabled={savingId === emp.id}
+                                        onChange={(e) =>
+                                          handleEmployeeMetaUpdate(emp, {
+                                            role: e.target.value as UserRole,
+                                          })
+                                        }
+                                        aria-label={`Role for ${emp.full_name}`}
+                                        className="min-h-[36px] rounded-xl border border-border bg-muted px-2.5 py-1.5 text-xs font-semibold text-foreground outline-none focus-visible:border-[var(--fy-600)]"
+                                      >
+                                        <option value="employee">Employee</option>
+                                        <option value="hr">HR Admin</option>
+                                        <option value="accounting">Accounting</option>
+                                        {currentUser?.role === "boss" ? (
+                                          <option value="boss">Boss Admin</option>
+                                        ) : null}
+                                      </select>
+                                    )}
+                                  </div>
+
+                                  <div className="grid grid-cols-3 gap-2 rounded-xl bg-muted/60 p-2.5 text-center text-xs">
+                                    <div>
+                                      <p className="text-[10px] font-bold text-muted-foreground uppercase">
+                                        VL Left
+                                      </p>
+                                      {isEditing ? (
+                                        <div className="mt-1 flex items-center justify-center gap-0.5">
+                                          <input
+                                            type="number"
+                                            step="0.5"
+                                            value={balDraft.vacation_used}
+                                            onChange={(e) =>
+                                              setBalDraft({
+                                                ...balDraft,
+                                                vacation_used: Number(e.target.value),
+                                              })
+                                            }
+                                            className="w-10 rounded border border-border bg-card px-1 py-0.5 text-center text-[11px] text-foreground"
+                                          />
+                                          <span>/</span>
+                                          <input
+                                            type="number"
+                                            step="0.5"
+                                            value={balDraft.vacation_total}
+                                            onChange={(e) =>
+                                              setBalDraft({
+                                                ...balDraft,
+                                                vacation_total: Number(e.target.value),
+                                              })
+                                            }
+                                            className="w-10 rounded border border-border bg-card px-1 py-0.5 text-center text-[11px] text-foreground"
+                                          />
+                                        </div>
+                                      ) : (
+                                        <p className="mt-0.5 font-bold text-[var(--fy-text)]">
+                                          {vlRem} / {Number(bal?.vacation_total ?? 15)}
+                                        </p>
+                                      )}
+                                    </div>
+                                    <div>
+                                      <p className="text-[10px] font-bold text-muted-foreground uppercase">
+                                        SL Left
+                                      </p>
+                                      {isEditing ? (
+                                        <div className="mt-1 flex items-center justify-center gap-0.5">
+                                          <input
+                                            type="number"
+                                            step="0.5"
+                                            value={balDraft.sick_used}
+                                            onChange={(e) =>
+                                              setBalDraft({
+                                                ...balDraft,
+                                                sick_used: Number(e.target.value),
+                                              })
+                                            }
+                                            className="w-10 rounded border border-border bg-card px-1 py-0.5 text-center text-[11px] text-foreground"
+                                          />
+                                          <span>/</span>
+                                          <input
+                                            type="number"
+                                            step="0.5"
+                                            value={balDraft.sick_total}
+                                            onChange={(e) =>
+                                              setBalDraft({
+                                                ...balDraft,
+                                                sick_total: Number(e.target.value),
+                                              })
+                                            }
+                                            className="w-10 rounded border border-border bg-card px-1 py-0.5 text-center text-[11px] text-foreground"
+                                          />
+                                        </div>
+                                      ) : (
+                                        <p className="mt-0.5 font-bold text-emerald-700 dark:text-emerald-400">
+                                          {slRem} / {Number(bal?.sick_total ?? 15)}
+                                        </p>
+                                      )}
+                                    </div>
+                                    <div>
+                                      <p className="text-[10px] font-bold text-muted-foreground uppercase">
+                                        EL Left
+                                      </p>
+                                      {isEditing ? (
+                                        <div className="mt-1 flex items-center justify-center gap-0.5">
+                                          <input
+                                            type="number"
+                                            step="0.5"
+                                            value={balDraft.emergency_used}
+                                            onChange={(e) =>
+                                              setBalDraft({
+                                                ...balDraft,
+                                                emergency_used: Number(e.target.value),
+                                              })
+                                            }
+                                            className="w-10 rounded border border-border bg-card px-1 py-0.5 text-center text-[11px] text-foreground"
+                                          />
+                                          <span>/</span>
+                                          <input
+                                            type="number"
+                                            step="0.5"
+                                            value={balDraft.emergency_total}
+                                            onChange={(e) =>
+                                              setBalDraft({
+                                                ...balDraft,
+                                                emergency_total: Number(e.target.value),
+                                              })
+                                            }
+                                            className="w-10 rounded border border-border bg-card px-1 py-0.5 text-center text-[11px] text-foreground"
+                                          />
+                                        </div>
+                                      ) : (
+                                        <p className="mt-0.5 font-bold text-[var(--fy-amber)]">
+                                          {elRem} / {Number(bal?.emergency_total ?? 5)}
+                                        </p>
+                                      )}
+                                    </div>
+                                  </div>
+
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    {isEditing ? (
+                                      <>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleSaveBalance(emp.id)}
+                                          disabled={savingId === emp.id}
+                                          className="fy-primary inline-flex min-h-[36px] flex-1 cursor-pointer items-center justify-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold"
+                                        >
+                                          <Save className="h-3.5 w-3.5" />
+                                          Save Credits
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => setEditingBalanceId(null)}
+                                          className="fy-ghost min-h-[36px] cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold"
+                                        >
+                                          Cancel
+                                        </button>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <button
+                                          type="button"
+                                          onClick={() => openHistoryExport(emp.id)}
+                                          className="fy-chip fy-focus inline-flex min-h-[36px] flex-1 cursor-pointer items-center justify-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold"
+                                        >
+                                          <Printer className="h-3 w-3" />
+                                          Export History
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => startEditBalance(emp.id)}
+                                          className="fy-chip fy-focus min-h-[36px] flex-1 cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold"
+                                        >
+                                          Edit Credits
+                                        </button>
+                                      </>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+
+                          <div className="hidden overflow-x-auto md:block">
+                            <table className="w-full min-w-[780px] text-left text-xs">
                               <thead className="border-b border-border bg-muted/60 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
                                 <tr>
                                   <th className="px-5 py-3.5">Employee</th>
@@ -3144,6 +3257,15 @@ export function MediqHrDashboard({
                           </div>
                         </FyCard>
                       </div>
+                    </>
+                  ) : view === "calendar" ? (
+                    <>
+                      <ViewHead
+                        title="Team Leave & Field Calendar"
+                        sub="Spot overlapping Leave and Official Business / Hospital Support schedules before endorsing requests."
+                        id="fy-h-calendar"
+                      />
+                      <TeamCoverageCalendar requests={requests} onInspect={onInspect} />
                     </>
                   ) : view === "memos" ? (
                     <>

@@ -10,7 +10,6 @@ import {
   type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
-  type RefObject,
 } from "react";
 import {
   AnimatePresence,
@@ -25,7 +24,6 @@ import {
 } from "motion/react";
 import {
   ArrowUpRight,
-  Bell,
   CalendarCheck2,
   CalendarDays,
   Check,
@@ -63,8 +61,10 @@ import {
   STATUS_META,
   formatDate,
   formatPHP,
+  getCashAdvanceLiquidationState,
 } from "@/lib/constants";
 import { HrMemosBoardView } from "@/components/HrMemosBoardView";
+import { PortalNotificationBell } from "@/components/PortalNotificationBell";
 import { ProfileAvatarUploader } from "@/components/ProfileAvatarUploader";
 import { SignaturePad } from "@/components/SignaturePad";
 import { RequestTypeIcon } from "@/components/StatusBadges";
@@ -86,7 +86,7 @@ import type {
 
 type View = "dashboard" | "forms" | "calendar" | "leave" | "memos" | "settings";
 type Theme = "light" | "dark";
-type FormFilter = "all" | "pending" | "approved" | "closed";
+type FormFilter = "all" | "draft" | "needs_revision" | "pending" | "approved" | "closed";
 type SetTab = "profile" | "look";
 type CalKind = "leave" | "overtime" | "official_business" | "finance" | "other";
 
@@ -99,22 +99,11 @@ interface CalEvent {
   request: FormRequest;
 }
 
-interface NoticeItem {
-  id: string;
-  who: string;
-  tint: string;
-  verb: string;
-  what: string;
-  tail: string;
-  ago: string;
-  unread: boolean;
-  onOpen: () => void;
-}
-
 export interface MediqEmployeeDashboardProps {
   myRequests: FormRequest[];
   announcements: Announcement[];
-  onOpenNewForm: (type: RequestType) => void;
+  onOpenNewForm: (type: RequestType, parentCaId?: string | null) => void;
+  onEditRequest?: (req: FormRequest) => void;
   onInspect: (req: FormRequest) => void;
 }
 
@@ -136,6 +125,7 @@ const FORM_LAUNCHER: {
   { type: "reimbursement", pico: "dash", shortCode: "RB", routeText: "Accounting First → Boss" },
   { type: "official_business", pico: "speed", shortCode: "OB", routeText: "HR First → Boss" },
   { type: "cash_advance", pico: "qa", shortCode: "CA", routeText: "Accounting First → Boss" },
+  { type: "liquidation", pico: "dash", shortCode: "LQ", routeText: "Accounting First → Boss" },
   { type: "other", pico: "new", shortCode: "HR", routeText: "HR First → Boss" },
 ];
 
@@ -231,7 +221,7 @@ function mapReqToCalKind(type: RequestType): CalKind {
   if (type === "leave") return "leave";
   if (type === "overtime") return "overtime";
   if (type === "official_business") return "official_business";
-  if (type === "reimbursement" || type === "cash_advance") return "finance";
+  if (type === "reimbursement" || type === "cash_advance" || type === "liquidation") return "finance";
   return "other";
 }
 
@@ -335,11 +325,12 @@ const STYLE = `
 .fy-hatch{background:repeating-linear-gradient(-45deg,var(--fy-hatch) 0 2.4px,transparent 2.4px 8px);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--fy-hatch) 40%,transparent)}
 .fy-sw-hatch{background:repeating-linear-gradient(-45deg,var(--fy-hatch) 0 2px,transparent 2px 5px);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--fy-hatch) 45%,transparent)}
 .fy-stem::after{content:"";position:absolute;left:50%;top:100%;width:1px;height:10px;transform:translateX(-50%);background:var(--fy-hatch)}
-.fy-grid{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);
-  grid-template-areas:"s1" "s2" "s3" "s4" "an" "re" "pr" "tm" "pg" "tr"}
+.fy-grid{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-template-areas:"s1 s2" "s3 s4" "an an" "re re" "pr pr" "tm tm" "pg pg" "tr tr"}
 .fy-side{display:contents}
-@media (min-width:480px){.fy-grid{grid-template-columns:repeat(2,minmax(0,1fr));
-  grid-template-areas:"s1 s2" "s3 s4" "an an" "re re" "pr pr" "tm tm" "pg pg" "tr tr"}}
+@media (max-width:339px){.fy-grid{grid-template-columns:minmax(0,1fr);
+  grid-template-areas:"s1" "s2" "s3" "s4" "an" "re" "pr" "tm" "pg" "tr"}}
+@media (min-width:640px){.fy-grid{gap:12px}}
 @media (min-width:768px){.fy-grid{gap:16px;grid-template-areas:"s1 s2" "s3 s4" "an an" "re pr" "tm tm" "pg tr"}}
 @media (min-width:1280px){
   .fy-grid{grid-template-columns:repeat(12,minmax(0,1fr));grid-template-areas:
@@ -400,7 +391,7 @@ const rowV: Variants = {
 function BrandMark({ dark }: { dark: boolean }) {
   return (
     <span
-      className={`grid h-10 w-10 flex-none place-items-center overflow-hidden rounded-[12px] p-1.5 shadow-[inset_0_0_0_1px_var(--border)] ${
+      className={`grid h-9 w-9 flex-none place-items-center overflow-hidden rounded-[11px] p-1.5 shadow-[inset_0_0_0_1px_var(--border)] sm:h-10 sm:w-10 sm:rounded-[12px] ${
         dark ? "bg-white/10" : "bg-card"
       }`}
     >
@@ -499,7 +490,7 @@ function Magnetic({
         mx.set(0);
         my.set(0);
       }}
-      className={`fy-focus inline-flex h-12 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full px-5 text-[14.5px] font-medium transition-[background-color,box-shadow,color] duration-200 ${className}`}
+      className={`fy-focus inline-flex h-11 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 text-[13.5px] font-medium transition-[background-color,box-shadow,color] duration-200 sm:h-12 sm:px-5 sm:text-[14.5px] ${className}`}
     >
       {children}
     </motion.button>
@@ -751,35 +742,35 @@ function StatCard({
           onOpen();
         }
       }}
-      className={`fy-focus group relative flex min-h-[150px] min-w-0 cursor-pointer flex-col rounded-[20px] bg-card p-[18px] shadow-[var(--fy-shadow)] sm:p-5 xl:min-h-[164px] ${
+      className={`fy-focus group relative flex min-h-[126px] min-w-0 cursor-pointer flex-col rounded-[18px] bg-card p-3.5 shadow-[var(--fy-shadow)] sm:min-h-[150px] sm:rounded-[20px] sm:p-5 xl:min-h-[164px] ${
         hero ? "fy-hero" : ""
       }`}
     >
-      <div className="flex items-start justify-between gap-2.5">
-        <h2 className="text-[14.5px] font-medium tracking-[-0.015em] sm:text-[16.5px]">
+      <div className="flex items-start justify-between gap-2">
+        <h2 className="text-[13px] font-medium leading-snug tracking-[-0.015em] sm:text-[16.5px]">
           {title}
         </h2>
         <span
           aria-hidden="true"
-          className={`grid h-[30px] w-[30px] flex-none place-items-center rounded-full transition-[transform,background-color,color] duration-300 [transition-timing-function:cubic-bezier(.22,1,.36,1)] group-hover:rotate-45 sm:h-[38px] sm:w-[38px] ${
+          className={`grid h-[26px] w-[26px] flex-none place-items-center rounded-full transition-[transform,background-color,color] duration-300 [transition-timing-function:cubic-bezier(.22,1,.36,1)] group-hover:rotate-45 sm:h-[38px] sm:w-[38px] ${
             hero
               ? "bg-[#f1f8f3] text-[var(--fy-950)] group-hover:bg-[var(--fy-400)]"
               : "shadow-[inset_0_0_0_1.5px_currentColor] group-hover:bg-foreground group-hover:text-card"
           }`}
         >
-          <ArrowUpRight className="h-4 w-4 sm:h-5 sm:w-5" />
+          <ArrowUpRight className="h-3.5 w-3.5 sm:h-5 sm:w-5" />
         </span>
       </div>
-      <p className="mb-2 mt-auto pt-3 text-[40px] font-semibold leading-none tracking-[-0.04em] sm:text-[48px]">
+      <p className="mb-1.5 mt-auto pt-2.5 text-[32px] font-semibold leading-none tracking-[-0.04em] sm:mb-2 sm:pt-3 sm:text-[48px]">
         <CountUp value={value} />
       </p>
       <p
-        className={`flex items-center gap-2 text-[11.5px] sm:text-[13px] ${
+        className={`flex items-center gap-1.5 text-[11px] sm:gap-2 sm:text-[13px] ${
           hero ? "text-[#e6d8bf]" : "text-muted-foreground"
         }`}
       >
         {badge ? (
-          <span className="inline-flex items-center rounded-[5px] px-1.5 text-[10.5px] leading-4 shadow-[inset_0_0_0_1px_currentColor]">
+          <span className="inline-flex shrink-0 items-center rounded-[5px] px-1.5 text-[10px] leading-4 shadow-[inset_0_0_0_1px_currentColor] sm:text-[10.5px]">
             {badge}
           </span>
         ) : null}
@@ -844,8 +835,10 @@ function FormActivityBarsCard({
       if (!c || !b || !t) return;
       const cr = c.getBoundingClientRect();
       const br = b.getBoundingClientRect();
+      const rawX = br.left + br.width / 2 - cr.left - t.offsetWidth / 2;
+      const clampedX = Math.max(8, Math.min(cr.width - t.offsetWidth - 8, rawX));
       setPos({
-        x: br.left + br.width / 2 - cr.left - t.offsetWidth / 2,
+        x: clampedX,
         y: br.top - cr.top - t.offsetHeight - 12,
       });
     };
@@ -2016,11 +2009,13 @@ function TabBar({
   view,
   onGo,
   totalForms,
+  unreadMemos,
   onSignOut,
 }: {
   view: View;
   onGo: (v: View) => void;
   totalForms: number;
+  unreadMemos: number;
   onSignOut: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -2132,7 +2127,12 @@ function TabBar({
                         className={`h-5 w-5 flex-none ${on ? "text-[var(--fy-mark)]" : ""}`}
                         strokeWidth={1.8}
                       />
-                      {n.label}
+                      <span className="flex-1 truncate">{n.label}</span>
+                      {n.id === "memos" && unreadMemos > 0 ? (
+                        <span className="rounded-md bg-[var(--fy-rose)] px-1.5 py-0.5 text-[10px] font-bold text-[#081428]">
+                          {unreadMemos} new
+                        </span>
+                      ) : null}
                     </button>
                   </li>
                 );
@@ -2179,7 +2179,9 @@ function TabBar({
                       </span>
                     ) : null}
                   </span>
-                  <span className="relative">{n.label.replace("My ", "")}</span>
+                  <span className="relative">
+                    {n.id === "dashboard" ? "Home" : n.label.replace("My ", "")}
+                  </span>
                 </button>
               </li>
             );
@@ -2195,7 +2197,12 @@ function TabBar({
               className={cell(moreOn)}
             >
               {moreOn ? pill : null}
-              <Ellipsis className="relative h-5 w-5" strokeWidth={1.8} />
+              <span className="relative">
+                <Ellipsis className="h-5 w-5" strokeWidth={1.8} />
+                {unreadMemos > 0 ? (
+                  <span className="absolute -right-1.5 -top-1 h-2 w-2 rounded-full bg-[var(--fy-rose)] shadow-[0_0_0_2px_var(--card)]" />
+                ) : null}
+              </span>
               <span className="relative">More</span>
             </button>
           </li>
@@ -2205,104 +2212,13 @@ function TabBar({
   );
 }
 
-function Tray({
-  notes,
-  onRead,
-  onClose,
-  bellRef,
-}: {
-  notes: NoticeItem[];
-  onRead: () => void;
-  onClose: () => void;
-  bellRef: RefObject<HTMLButtonElement | null>;
-}) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    const away = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node) && !bellRef.current?.contains(e.target as Node))
-        onClose();
-    };
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        onClose();
-        bellRef.current?.focus();
-      }
-    };
-    document.addEventListener("pointerdown", away);
-    document.addEventListener("keydown", key);
-    return () => {
-      document.removeEventListener("pointerdown", away);
-      document.removeEventListener("keydown", key);
-    };
-  }, [onClose, bellRef]);
-
-  return (
-    <motion.div
-      ref={ref}
-      role="dialog"
-      aria-label="Notifications"
-      initial={{ opacity: 0, scale: 0.92, y: -8 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.96, y: -4, transition: { duration: 0.15 } }}
-      transition={{ type: "spring", bounce: 0, duration: 0.4 }}
-      className="fixed inset-x-3 top-[76px] z-50 origin-top-right rounded-[20px] bg-card p-4 shadow-[var(--fy-pop)] sm:absolute sm:inset-x-auto sm:right-[-8px] sm:top-[calc(100%+12px)] sm:w-[360px]"
-    >
-      <div className="mb-2.5 flex items-center justify-between">
-        <p className="font-semibold">Updates & Memos</p>
-        {notes.length > 0 ? (
-          <button
-            type="button"
-            onClick={onRead}
-            className="fy-focus cursor-pointer rounded-md text-[13px] font-semibold text-[var(--fy-text)] hover:underline hover:underline-offset-[3px]"
-          >
-            Mark all read
-          </button>
-        ) : null}
-      </div>
-      {notes.length === 0 ? (
-        <p className="rounded-[14px] bg-muted p-4 text-center text-xs text-muted-foreground">
-          You&apos;re all caught up! New memos and form approvals appear here live.
-        </p>
-      ) : (
-        <ul className="grid max-h-[340px] gap-1 overflow-y-auto">
-          {notes.map((n, i) => (
-            <motion.li
-              key={n.id}
-              initial={{ opacity: 0, x: 10 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: 0.03 + i * 0.035, duration: 0.28, ease: E_OUT }}
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  n.onOpen();
-                  onClose();
-                }}
-                className={`fy-focus flex w-full cursor-pointer items-start gap-3 rounded-[14px] p-2.5 text-left text-[13.5px] leading-[1.4] text-muted-foreground transition-colors hover:bg-muted ${
-                  n.unread ? "bg-[var(--fy-soft)]" : ""
-                }`}
-              >
-                <AvatarCircle name={n.who} tint={n.tint} size={36} />
-                <span className="min-w-0 flex-1">
-                  <b className="font-semibold text-foreground">{n.who}</b> {n.verb}{" "}
-                  <b className="font-semibold text-foreground">{n.what}</b> {n.tail}
-                  <span className="mt-0.5 block text-xs text-[var(--fy-faint)]">{n.ago}</span>
-                </span>
-              </button>
-            </motion.li>
-          ))}
-        </ul>
-      )}
-    </motion.div>
-  );
-}
-
 /* ----------------------------------------------------------- main component */
 
 export function MediqEmployeeDashboard({
   myRequests,
   announcements,
   onOpenNewForm,
+  onEditRequest,
   onInspect,
 }: MediqEmployeeDashboardProps) {
   const { signOut } = useAuth();
@@ -2334,8 +2250,6 @@ export function MediqEmployeeDashboard({
   const [view, setView] = useState<View>("dashboard");
   const [query, setQuery] = useState("");
   const [formFilter, setFormFilter] = useState<FormFilter>("all");
-  const [tray, setTray] = useState(false);
-  const [readIds, setReadIds] = useState<Set<string>>(() => new Set());
   const [seenMemoIds, setSeenMemoIds] = useState<Set<number>>(() => {
     try {
       const raw = localStorage.getItem(`mediq-seen-memos-${profile?.id ?? "guest"}`);
@@ -2349,7 +2263,6 @@ export function MediqEmployeeDashboard({
   const [toastMsg, setToastMsg] = useState<{ id: number; msg: string } | null>(null);
 
   const boardRef = useRef<HTMLElement | null>(null);
-  const bellRef = useRef<HTMLButtonElement | null>(null);
 
   const persistSeenMemos = useCallback(
     (next: Set<number>) => {
@@ -2421,7 +2334,6 @@ export function MediqEmployeeDashboard({
   const say = (msg: string) => setToastMsg({ id: Date.now(), msg });
 
   const go = (v: View) => {
-    setTray(false);
     if (v === view) return;
     setView(v);
     if (typeof window !== "undefined") {
@@ -2509,8 +2421,30 @@ export function MediqEmployeeDashboard({
     [searchedMyRequests]
   );
 
+  const draftRequests = useMemo(
+    () => myRequests.filter((r) => r.status === "draft"),
+    [myRequests]
+  );
+
+  const revisionRequests = useMemo(
+    () => myRequests.filter((r) => r.status === "needs_revision"),
+    [myRequests]
+  );
+
+  const overdueAdvances = useMemo(
+    () =>
+      myRequests.filter(
+        (r) =>
+          r.request_type === "cash_advance" &&
+          getCashAdvanceLiquidationState(r, myRequests).status === "overdue"
+      ),
+    [myRequests]
+  );
+
   const formsViewList = useMemo(() => {
     return searchedMyRequests.filter((r) => {
+      if (formFilter === "draft" && r.status !== "draft") return false;
+      if (formFilter === "needs_revision" && r.status !== "needs_revision") return false;
       if (
         formFilter === "pending" &&
         !["pending", "hr_endorsed", "accounting_verified"].includes(r.status)
@@ -2538,53 +2472,6 @@ export function MediqEmployeeDashboard({
     [announcements, seenMemoIds]
   );
 
-  /* Live Notifications from HR Memos + Form Statuses */
-  const notices: NoticeItem[] = useMemo(() => {
-    const list: NoticeItem[] = [];
-    for (const ann of announcements.slice(0, 6)) {
-      const id = `ann-${ann.id}`;
-      list.push({
-        id,
-        who: ann.author?.full_name || "HR Admin",
-        tint: "#d9c7a7",
-        verb: "posted HR memo",
-        what: ann.title,
-        tail: "",
-        ago: formatDate(ann.created_at),
-        unread: !seenMemoIds.has(ann.id) && !readIds.has(id),
-        onOpen: () => {
-          const next = new Set(seenMemoIds);
-          next.add(ann.id);
-          persistSeenMemos(next);
-          go("memos");
-        },
-      });
-    }
-    for (const req of myRequests.slice(0, 4)) {
-      const id = `req-${req.id}-${req.status}`;
-      const statusLabel = STATUS_META[req.status]?.label ?? req.status;
-      list.push({
-        id,
-        who: REQUEST_TYPE_META[req.request_type].shortLabel,
-        tint:
-          req.status === "approved" || req.status === "paid"
-            ? "#e6dac6"
-            : req.status === "rejected"
-              ? "#f6c6c2"
-              : "#f5dfb5",
-        verb: `(${req.reference_no})`,
-        what: req.title,
-        tail: `is ${statusLabel}`,
-        ago: formatDate(req.updated_at || req.created_at),
-        unread: !readIds.has(id),
-        onOpen: () => onInspect(req),
-      });
-    }
-    return list;
-  }, [announcements, myRequests, readIds, seenMemoIds, persistSeenMemos]);
-
-  const unreadNoticeCount = notices.filter((n) => n.unread).length;
-  const hasUnread = unreadNoticeCount > 0;
   const topMemo =
     filteredAnnouncements.find((a) => a.is_pinned) ?? filteredAnnouncements[0] ?? null;
 
@@ -2654,13 +2541,13 @@ export function MediqEmployeeDashboard({
                 viewAllLabel="View in My Forms"
               />
 
-              <div className="ml-auto flex items-center gap-1.5 sm:gap-3">
+              <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-3">
                 <motion.button
                   type="button"
                   whileHover={{ y: -2 }}
                   onClick={() => setTheme(dark ? "light" : "dark")}
                   aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}
-                  className="fy-focus relative grid h-11 w-11 cursor-pointer place-items-center overflow-hidden rounded-full bg-card sm:h-12 sm:w-12"
+                  className="fy-focus relative grid h-10 w-10 cursor-pointer place-items-center overflow-hidden rounded-full bg-card sm:h-12 sm:w-12"
                 >
                   <AnimatePresence mode="wait" initial={false}>
                     <motion.span
@@ -2671,61 +2558,33 @@ export function MediqEmployeeDashboard({
                       transition={{ duration: 0.25, ease: E_OUT }}
                     >
                       {dark ? (
-                        <Sun className="h-5 w-5" strokeWidth={1.8} />
+                        <Sun className="h-[18px] w-[18px] sm:h-5 sm:w-5" strokeWidth={1.8} />
                       ) : (
-                        <Moon className="h-5 w-5" strokeWidth={1.8} />
+                        <Moon className="h-[18px] w-[18px] sm:h-5 sm:w-5" strokeWidth={1.8} />
                       )}
                     </motion.span>
                   </AnimatePresence>
                 </motion.button>
 
-                <div className="sm:relative">
-                  <motion.button
-                    ref={bellRef}
-                    type="button"
-                    whileHover={{ y: -2 }}
-                    onClick={() => setTray((o) => !o)}
-                    aria-expanded={tray}
-                    aria-label="Updates and HR Memos"
-                    className="fy-focus relative grid h-11 w-11 cursor-pointer place-items-center rounded-full bg-card sm:h-12 sm:w-12"
-                  >
-                    <Bell className="h-5 w-5" strokeWidth={1.8} />
-                    <AnimatePresence>
-                      {hasUnread ? (
-                        <motion.span
-                          initial={{ scale: 0 }}
-                          animate={{ scale: 1 }}
-                          exit={{ scale: 0 }}
-                          aria-hidden="true"
-                          className="absolute -right-0.5 -top-0.5 grid min-h-[18px] min-w-[18px] place-items-center rounded-full bg-[var(--fy-rose)] px-1 text-[10px] font-bold text-[#081428] shadow-[0_0_0_2px_var(--card)]"
-                        >
-                          {unreadNoticeCount > 9 ? "9+" : unreadNoticeCount}
-                        </motion.span>
-                      ) : null}
-                    </AnimatePresence>
-                  </motion.button>
-                  <AnimatePresence>
-                    {tray ? (
-                      <Tray
-                        notes={notices}
-                        bellRef={bellRef}
-                        onClose={() => setTray(false)}
-                        onRead={() => {
-                          setReadIds(new Set(notices.map((n) => n.id)));
-                          markAllMemosRead();
-                        }}
-                      />
-                    ) : null}
-                  </AnimatePresence>
-                </div>
+                <PortalNotificationBell
+                  portalRole="employee"
+                  requests={myRequests}
+                  onInspect={onInspect}
+                  onOpenMemos={() => go("memos")}
+                />
 
                 <button
                   type="button"
                   onClick={() => go("settings")}
                   aria-label={`Profile and settings for ${fullName}`}
-                  className="fy-focus hidden cursor-pointer items-center gap-3 rounded-full py-0.5 pl-0.5 pr-2 text-left sm:flex"
+                  className="fy-focus flex cursor-pointer items-center gap-3 rounded-full p-0.5 text-left xl:pr-2"
                 >
-                  <AvatarCircle name={fullName} tint="#e6dac6" size={44} avatarUrl={profile?.avatar_url} />
+                  <span className="sm:hidden">
+                    <AvatarCircle name={fullName} tint="#e6dac6" size={38} avatarUrl={profile?.avatar_url} />
+                  </span>
+                  <span className="hidden sm:inline-flex">
+                    <AvatarCircle name={fullName} tint="#e6dac6" size={44} avatarUrl={profile?.avatar_url} />
+                  </span>
                   <span className="hidden xl:grid">
                     <span className="max-w-[180px] truncate text-[15px] font-medium leading-tight">
                       {fullName}
@@ -2744,7 +2603,7 @@ export function MediqEmployeeDashboard({
                 boardRef.current = el;
               }}
               aria-labelledby={`fy-h-${view}`}
-              className="min-w-0 flex-1 rounded-[22px] bg-muted px-3 pb-28 pt-5 sm:rounded-[26px] sm:px-6 sm:pt-6 lg:pb-8"
+              className="min-w-0 flex-1 rounded-[22px] bg-muted px-3 pb-[calc(104px+env(safe-area-inset-bottom))] pt-5 sm:rounded-[26px] sm:px-6 sm:pt-6 lg:pb-8"
             >
               <AnimatePresence mode="wait">
                 <motion.div
@@ -2785,6 +2644,108 @@ export function MediqEmployeeDashboard({
                         entityLabel={searchedMyRequests.length === 1 ? "submitted form" : "submitted forms"}
                         onClear={() => setQuery("")}
                       />
+
+                      {/* Action Needed Banners: Revisions, Drafts, or Overdue Cash Advances */}
+                      {(revisionRequests.length > 0 ||
+                        draftRequests.length > 0 ||
+                        overdueAdvances.length > 0) && (
+                        <div className="space-y-2.5">
+                          {revisionRequests.map((req) => (
+                            <div
+                              key={req.id}
+                              className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-orange-300 bg-orange-50/95 px-4 py-3 text-xs text-orange-950"
+                            >
+                              <div className="min-w-0 flex-1">
+                                <p className="font-bold tracking-wide uppercase">
+                                  Revision Requested · {req.reference_no} — {req.title}
+                                </p>
+                                <p className="mt-0.5 truncate text-[12px] text-orange-900">
+                                  “
+                                  {req.boss_remarks ||
+                                    req.accounting_remarks ||
+                                    req.hr_remarks ||
+                                    "Please update the flagged details and resubmit."}
+                                  ”
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onEditRequest ? onEditRequest(req) : onInspect(req)
+                                }
+                                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-orange-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-orange-700"
+                              >
+                                Edit &amp; Resubmit
+                              </button>
+                            </div>
+                          ))}
+
+                          {overdueAdvances.map((ca) => (
+                            <div
+                              key={ca.id}
+                              className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-rose-300 bg-rose-50/95 px-4 py-3 text-xs text-rose-950"
+                            >
+                              <div className="min-w-0 flex-1">
+                                <p className="font-bold tracking-wide uppercase">
+                                  Overdue Cash Advance Liquidation · {ca.reference_no} (
+                                  {formatPHP(ca.amount)})
+                                </p>
+                                <p className="mt-0.5 text-[12px] text-rose-900">
+                                  Target deadline {formatDate(ca.metadata?.liquidation_date)} passed
+                                  — file MQ-FIN-03 with your BIR receipts.
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => onOpenNewForm("liquidation", ca.id)}
+                                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-rose-700 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-800"
+                              >
+                                File Liquidation (MQ-FIN-03)
+                              </button>
+                            </div>
+                          ))}
+
+                          {draftRequests.length > 0 && (
+                            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-[var(--border)] bg-[var(--card)] px-4 py-3 text-xs">
+                              <div className="min-w-0 flex-1">
+                                <p className="font-bold text-[var(--foreground)]">
+                                  You have {draftRequests.length} saved{" "}
+                                  {draftRequests.length === 1 ? "draft" : "drafts"} in progress
+                                </p>
+                                <p className="mt-0.5 text-[var(--muted-foreground)]">
+                                  Latest: {draftRequests[0].reference_no} —{" "}
+                                  {draftRequests[0].title}
+                                </p>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onEditRequest
+                                      ? onEditRequest(draftRequests[0])
+                                      : onInspect(draftRequests[0])
+                                  }
+                                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#163362] px-4 py-2 text-xs font-bold text-[#f7f2e8] transition hover:brightness-110"
+                                >
+                                  Continue Draft
+                                </button>
+                                {draftRequests.length > 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setFormFilter("draft");
+                                      go("forms");
+                                    }}
+                                    className="cursor-pointer rounded-full border border-[var(--border)] px-3 py-2 text-xs font-semibold text-[var(--foreground)] hover:bg-[var(--accent)]"
+                                  >
+                                    View All ({draftRequests.length})
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
 
                       {/* Exact Fernly 12-Column Grid */}
                       <div className="fy-grid">
@@ -3148,6 +3109,20 @@ export function MediqEmployeeDashboard({
                           onChange={setFormFilter}
                           options={[
                             { id: "all", label: "All" },
+                            {
+                              id: "draft",
+                              label:
+                                draftRequests.length > 0
+                                  ? `Drafts (${draftRequests.length})`
+                                  : "Drafts",
+                            },
+                            {
+                              id: "needs_revision",
+                              label:
+                                revisionRequests.length > 0
+                                  ? `Needs Revision (${revisionRequests.length})`
+                                  : "Needs Revision",
+                            },
                             { id: "pending", label: "In Review" },
                             { id: "approved", label: "Approved & Paid" },
                             { id: "closed", label: "Rejected / Cancelled" },
@@ -3307,6 +3282,7 @@ export function MediqEmployeeDashboard({
           view={view}
           onGo={go}
           totalForms={myRequests.length}
+          unreadMemos={unreadMemosCount}
           onSignOut={() => void signOut()}
         />
 

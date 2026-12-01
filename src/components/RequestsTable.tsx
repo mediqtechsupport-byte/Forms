@@ -37,6 +37,7 @@ export function RequestsTable({
     'reimbursement',
     'official_business',
     'cash_advance',
+    'liquidation',
     'other',
   ];
 
@@ -131,6 +132,8 @@ export function RequestsTable({
           >
             <option value="all">All Statuses</option>
             <option value="open">Pending / In Review</option>
+            <option value="draft">Drafts</option>
+            <option value="needs_revision">Needs Revision</option>
             <option value="pending">Pending Only</option>
             <option value="hr_endorsed">HR Endorsed</option>
             <option value="accounting_verified">Accounting Verified</option>

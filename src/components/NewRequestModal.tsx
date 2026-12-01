@@ -14,6 +14,9 @@ import {
   Camera,
   FileText,
   Receipt,
+  Save,
+  RotateCcw,
+  FileCheck2,
 } from 'lucide-react';
 import {
   CA_BUDGET_CATEGORIES,
@@ -29,24 +32,30 @@ import {
   calculateBusinessDays,
   calculateHours,
   formatPHP,
+  getCashAdvanceLiquidationState,
   getDefaultPayrollCutoff,
   getPayrollCutoffOptions,
 } from '../lib/constants';
 import { useAppData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
+import { compressReceiptImage, formatFileSize } from '../lib/imageCompression';
 import { RequestTypeIcon } from './StatusBadges';
 import { SignaturePad } from './SignaturePad';
 import type {
   CashAdvanceBudgetItem,
   ExpenseLineItem,
+  FormRequest,
   ObItineraryStop,
   PaymentMethod,
+  RequestAttachment,
   RequestType,
 } from '../types/database';
 
 interface NewRequestModalProps {
   open: boolean;
   formType: RequestType;
+  editingRequest?: FormRequest | null;
+  defaultParentCaId?: string | null;
   onClose: () => void;
 }
 
@@ -76,12 +85,29 @@ const COMPACT_INPUT =
 const ADD_CHIP_BTN =
   'inline-flex cursor-pointer items-center gap-1.5 rounded-full border-[1.5px] border-[#163362] bg-[#fdfbf7] px-3.5 py-1.5 text-xs font-semibold text-[#10264a] transition hover:bg-[#ede6d8]';
 
-export function NewRequestModal({ open, formType, onClose }: NewRequestModalProps) {
-  const { activeProfile: profile, submitForm } = useAppData();
+export function NewRequestModal({
+  open,
+  formType,
+  editingRequest = null,
+  defaultParentCaId = null,
+  onClose,
+}: NewRequestModalProps) {
+  const {
+    activeProfile: profile,
+    myRequests,
+    requests: allRequests,
+    submitForm,
+    updateForm,
+    deleteDraft,
+    getAttachments,
+  } = useAppData();
   const { toast } = useToast();
 
-  const requestType = formType;
-  const [subtype, setSubtype] = useState(SUBTYPE_OPTIONS[formType][0].value);
+  const requestType: RequestType = editingRequest?.request_type ?? formType;
+  const isEditingDraft = editingRequest?.status === 'draft';
+  const isEditingRevision = editingRequest?.status === 'needs_revision';
+
+  const [subtype, setSubtype] = useState(SUBTYPE_OPTIONS[requestType][0].value);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [priority, setPriority] = useState<'normal' | 'urgent'>('normal');
@@ -142,6 +168,22 @@ export function NewRequestModal({ open, formType, onClose }: NewRequestModalProp
   ]);
   const [liquidationAccepted, setLiquidationAccepted] = useState(false);
 
+  // 5b. Cash Advance Liquidation fields (MQ-FIN-03)
+  const [parentCaId, setParentCaId] = useState<string>('');
+  const [cashAdvancedAmount, setCashAdvancedAmount] = useState<string>('');
+  const [refundMethod, setRefundMethod] = useState<string>('Bank Transfer to MediQ Account');
+  const [refundReference, setRefundReference] = useState<string>('');
+
+  // Existing attachments when editing a Draft or Needs Revision form
+  const [existingAttachments, setExistingAttachments] = useState<
+    (RequestAttachment & { signedUrl?: string })[]
+  >([]);
+  const [removedAttachments, setRemovedAttachments] = useState<{ id: string; file_path: string }[]>(
+    []
+  );
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [deletingDraft, setDeletingDraft] = useState(false);
+
   // 6. Dynamic Other HR / Admin fields
   const [undertimeDeparture, setUndertimeDeparture] = useState('15:00');
   const [undertimeRegularEnd, setUndertimeRegularEnd] = useState('17:30');
@@ -158,6 +200,8 @@ export function NewRequestModal({ open, formType, onClose }: NewRequestModalProp
   const [supplyQuantity, setSupplyQuantity] = useState('1 unit');
 
   const [files, setFiles] = useState<File[]>([]);
+  const [compressingFiles, setCompressingFiles] = useState(false);
+  const [compressionBadges, setCompressionBadges] = useState<Record<string, string>>({});
   const [dragActive, setDragActive] = useState(false);
   const [signature, setSignature] = useState(profile?.signature_data || profile?.full_name || '');
   const [signatureMode, setSignatureMode] = useState<'drawn' | 'typed'>(
@@ -185,79 +229,202 @@ export function NewRequestModal({ open, formType, onClose }: NewRequestModalProp
     };
   }, [filePreviews]);
 
+  const eligibleCashAdvances = useMemo(() => {
+    return myRequests.filter((r) => {
+      if (r.request_type !== 'cash_advance') return false;
+      if (['draft', 'cancelled', 'rejected'].includes(r.status)) return false;
+      if (r.id === parentCaId || r.id === editingRequest?.parent_request_id) return true;
+      const st = getCashAdvanceLiquidationState(r, allRequests.length ? allRequests : myRequests);
+      return st.status !== 'liquidated';
+    });
+  }, [myRequests, allRequests, parentCaId, editingRequest]);
+
   useEffect(() => {
-    if (open) {
-      const today = todayIso();
-      setSubtype(SUBTYPE_OPTIONS[formType][0].value);
-      setTitle('');
-      setDescription('');
-      setPriority('normal');
+    if (!open) return;
+    const today = todayIso();
+    setFiles([]);
+    setCompressionBadges({});
+    setDragActive(false);
+    setRemovedAttachments([]);
 
-      setStartDate(today);
-      setEndDate(today);
-      setLeaveDays('1');
-      setLeavePayType('with_pay');
-      setReturnToWorkDate(nextWorkingDayIso(today));
-      setHalfDay(false);
-      setHalfDayPeriod('AM');
-      setCoverPerson('');
-      setContactDuringLeave('');
-      setHandoverNotes('');
+    if (editingRequest) {
+      const m = editingRequest.metadata ?? {};
+      const rType = editingRequest.request_type;
+      setSubtype(editingRequest.subtype || SUBTYPE_OPTIONS[rType][0].value);
+      setTitle(editingRequest.title || '');
+      setDescription(editingRequest.description || '');
+      setPriority(editingRequest.priority || 'normal');
 
-      setOtFilingMode('pre_approval');
-      setStartTime(formType === 'overtime' ? '17:30' : '09:00');
-      setEndTime(formType === 'overtime' ? '20:30' : '17:00');
-      setBreakMinutes('0');
-      setPayrollCutoff(getDefaultPayrollCutoff());
-      setDeliverableRef('');
+      setStartDate(editingRequest.start_date || today);
+      setEndDate(editingRequest.end_date || editingRequest.start_date || today);
+      setLeaveDays(editingRequest.total_days != null ? String(editingRequest.total_days) : '1');
+      setLeavePayType(m.leave_pay_type === 'without_pay' ? 'without_pay' : 'with_pay');
+      setReturnToWorkDate(m.return_to_work_date || nextWorkingDayIso(editingRequest.end_date || today));
+      setHalfDay(Boolean(m.half_day));
+      setHalfDayPeriod(m.half_day_period === 'PM' ? 'PM' : 'AM');
+      setCoverPerson(m.cover_person || '');
+      setContactDuringLeave(m.contact_during_leave || '');
+      setHandoverNotes(m.handover_notes || '');
 
-      setCostCenter(EXPENSE_COST_CENTERS[0]);
-      setChargeToAccount('');
-      setPaymentMethod('bank_transfer');
-      setBankOrGcashDetails('');
-      setLineItems([
-        {
-          expense_date: today,
-          description: '',
-          vendor: '',
-          category: EXPENSE_LINE_CATEGORIES[0],
-          amount: 0,
-          receipt_no: '',
-          is_vat: true,
-        },
-      ]);
+      setOtFilingMode(m.ot_filing_mode === 'post_rendered' ? 'post_rendered' : 'pre_approval');
+      setStartTime(editingRequest.start_time?.slice(0, 5) || (rType === 'overtime' ? '17:30' : '09:00'));
+      setEndTime(editingRequest.end_time?.slice(0, 5) || (rType === 'overtime' ? '20:30' : '17:00'));
+      setBreakMinutes(m.break_minutes != null ? String(m.break_minutes) : '0');
+      setPayrollCutoff(m.payroll_cutoff || getDefaultPayrollCutoff());
+      setDeliverableRef(String(m.deliverable_ref || m.deliverable_reference || ''));
 
-      setDestination('');
-      setDtrCredit('full_day_ob');
-      setTransportationMode(OB_TRANSPORT_MODES[0]);
-      setVehiclePlateNo('');
-      setEstimatedFieldBudget('');
-      setObItinerary([{ time: '09:00', hospital_or_client: '', contact_person: '', purpose: '' }]);
+      setCostCenter(m.cost_center || EXPENSE_COST_CENTERS[0]);
+      setChargeToAccount(m.charge_to_account || editingRequest.client_or_hospital || '');
+      setPaymentMethod(editingRequest.payment_method || 'bank_transfer');
+      setBankOrGcashDetails(m.bank_or_gcash_details || '');
+      setLineItems(
+        Array.isArray(m.line_items) && m.line_items.length > 0
+          ? m.line_items
+          : [
+              {
+                expense_date: today,
+                description: '',
+                vendor: '',
+                category: EXPENSE_LINE_CATEGORIES[0],
+                amount: 0,
+                receipt_no: '',
+                is_vat: true,
+              },
+            ]
+      );
 
-      setDateNeeded(today);
-      setLiquidationDate(addDaysIso(today, 7));
-      setTripLocation('');
-      setCaBudgetItems([{ category: CA_BUDGET_CATEGORIES[0], description: '', amount: 0 }]);
-      setLiquidationAccepted(false);
+      setDestination(editingRequest.destination || '');
+      setDtrCredit(m.dtr_attendance_credit === 'partial_day_office' ? 'partial_day_office' : 'full_day_ob');
+      setTransportationMode(m.transportation_mode || OB_TRANSPORT_MODES[0]);
+      setVehiclePlateNo(m.vehicle_plate_no || '');
+      setEstimatedFieldBudget(m.estimated_field_budget != null ? String(m.estimated_field_budget) : '');
+      setObItinerary(
+        Array.isArray(m.ob_itinerary) && m.ob_itinerary.length > 0
+          ? m.ob_itinerary
+          : [{ time: '09:00', hospital_or_client: '', contact_person: '', purpose: '' }]
+      );
 
-      setUndertimeDeparture('15:00');
-      setUndertimeRegularEnd('17:30');
-      setScheduleWorkMode('wfh');
-      setCurrentSchedule('8:30 AM – 5:30 PM (Office)');
-      setRequestedSchedule('');
-      setCoePurpose(COE_PURPOSES[0]);
-      setCoeWithComp(false);
-      setCoeAddressedTo('');
-      setCoeFormat('digital_pdf');
-      setPayrollDocType('Monthly Payslips');
-      setPayrollCoverage('');
-      setSupplyCategory('Laptop / IT Support');
-      setSupplyQuantity('1 unit');
+      setDateNeeded(m.date_needed || editingRequest.start_date || today);
+      setLiquidationDate(m.liquidation_date || addDaysIso(today, 7));
+      setTripLocation(m.trip_or_event_location || editingRequest.destination || '');
+      setCaBudgetItems(
+        Array.isArray(m.budget_items) && m.budget_items.length > 0
+          ? m.budget_items
+          : [{ category: CA_BUDGET_CATEGORIES[0], description: '', amount: 0 }]
+      );
+      setLiquidationAccepted(Boolean(m.liquidation_undertaking_accepted));
 
-      setFiles([]);
-      setDragActive(false);
+      setParentCaId(editingRequest.parent_request_id || '');
+      setCashAdvancedAmount(
+        m.cash_advanced_amount != null ? String(m.cash_advanced_amount) : ''
+      );
+      setRefundMethod(m.refund_method || 'Bank Transfer to MediQ Account');
+      setRefundReference(m.refund_reference || '');
+
+      setUndertimeDeparture(m.undertime_departure_time || '15:00');
+      setUndertimeRegularEnd(m.undertime_regular_end || '17:30');
+      setScheduleWorkMode(m.schedule_work_mode || 'wfh');
+      setCurrentSchedule(m.current_schedule || '8:30 AM – 5:30 PM (Office)');
+      setRequestedSchedule(m.requested_schedule || '');
+      setCoePurpose(m.coe_purpose || COE_PURPOSES[0]);
+      setCoeWithComp(Boolean(m.coe_with_compensation));
+      setCoeAddressedTo(m.coe_addressed_to || '');
+      setCoeFormat(m.coe_format || 'digital_pdf');
+      setPayrollDocType(m.payroll_doc_type || 'Monthly Payslips');
+      setPayrollCoverage(m.payroll_coverage_period || '');
+      setSupplyCategory(m.supply_category || 'Laptop / IT Support');
+      setSupplyQuantity(m.supply_quantity || '1 unit');
+
+      getAttachments(editingRequest.id)
+        .then((atts) => setExistingAttachments(atts))
+        .catch(() => setExistingAttachments([]));
+      return;
     }
-  }, [open, formType]);
+
+    setExistingAttachments([]);
+    setSubtype(SUBTYPE_OPTIONS[formType][0].value);
+    setTitle('');
+    setDescription('');
+    setPriority('normal');
+
+    setStartDate(today);
+    setEndDate(today);
+    setLeaveDays('1');
+    setLeavePayType('with_pay');
+    setReturnToWorkDate(nextWorkingDayIso(today));
+    setHalfDay(false);
+    setHalfDayPeriod('AM');
+    setCoverPerson('');
+    setContactDuringLeave('');
+    setHandoverNotes('');
+
+    setOtFilingMode('pre_approval');
+    setStartTime(formType === 'overtime' ? '17:30' : '09:00');
+    setEndTime(formType === 'overtime' ? '20:30' : '17:00');
+    setBreakMinutes('0');
+    setPayrollCutoff(getDefaultPayrollCutoff());
+    setDeliverableRef('');
+
+    setCostCenter(EXPENSE_COST_CENTERS[0]);
+    setChargeToAccount('');
+    setPaymentMethod('bank_transfer');
+    setBankOrGcashDetails('');
+    setLineItems([
+      {
+        expense_date: today,
+        description: '',
+        vendor: '',
+        category: EXPENSE_LINE_CATEGORIES[0],
+        amount: 0,
+        receipt_no: '',
+        is_vat: true,
+      },
+    ]);
+
+    setDestination('');
+    setDtrCredit('full_day_ob');
+    setTransportationMode(OB_TRANSPORT_MODES[0]);
+    setVehiclePlateNo('');
+    setEstimatedFieldBudget('');
+    setObItinerary([{ time: '09:00', hospital_or_client: '', contact_person: '', purpose: '' }]);
+
+    setDateNeeded(today);
+    setLiquidationDate(addDaysIso(today, 7));
+    setTripLocation('');
+    setCaBudgetItems([{ category: CA_BUDGET_CATEGORIES[0], description: '', amount: 0 }]);
+    setLiquidationAccepted(false);
+
+    if (formType === 'liquidation' && defaultParentCaId) {
+      const ca = myRequests.find((r) => r.id === defaultParentCaId);
+      setParentCaId(defaultParentCaId);
+      if (ca) {
+        setCashAdvancedAmount(ca.amount != null ? String(ca.amount) : '');
+        setTripLocation(ca.metadata?.trip_or_event_location || ca.destination || '');
+        setTitle(`Liquidation for ${ca.reference_no} — ${ca.title}`);
+      } else {
+        setCashAdvancedAmount('');
+      }
+    } else {
+      setParentCaId('');
+      setCashAdvancedAmount('');
+    }
+    setRefundMethod('Bank Transfer to MediQ Account');
+    setRefundReference('');
+
+    setUndertimeDeparture('15:00');
+    setUndertimeRegularEnd('17:30');
+    setScheduleWorkMode('wfh');
+    setCurrentSchedule('8:30 AM – 5:30 PM (Office)');
+    setRequestedSchedule('');
+    setCoePurpose(COE_PURPOSES[0]);
+    setCoeWithComp(false);
+    setCoeAddressedTo('');
+    setCoeFormat('digital_pdf');
+    setPayrollDocType('Monthly Payslips');
+    setPayrollCoverage('');
+    setSupplyCategory('Laptop / IT Support');
+    setSupplyQuantity('1 unit');
+  }, [open, formType, editingRequest, defaultParentCaId, getAttachments, myRequests]);
 
   const handleSignatureChange = useCallback((val: string, mode: 'drawn' | 'typed') => {
     setSignature(val);
@@ -302,12 +469,31 @@ export function NewRequestModal({ open, formType, onClose }: NewRequestModalProp
   const cashAdvanceTotal =
     Math.round(caBudgetItems.reduce((sum, i) => sum + (Number(i.amount) || 0), 0) * 100) / 100;
 
-  const requiresReceipt = requestType === 'reimbursement';
+  // Cash Advance Liquidation calculations (MQ-FIN-03)
+  const selectedParentCa = useMemo(
+    () => myRequests.find((r) => r.id === parentCaId) ?? null,
+    [myRequests, parentCaId]
+  );
+  const parsedCashAdvanced = Math.max(0, parseFloat(cashAdvancedAmount) || 0);
+  const liquidationNetDiff = Math.round((reimbursementTotal - parsedCashAdvanced) * 100) / 100;
+  const settlementDirection: 'refund_to_company' | 'reimburse_employee' | 'exact_match' =
+    liquidationNetDiff > 0.009
+      ? 'reimburse_employee'
+      : liquidationNetDiff < -0.009
+        ? 'refund_to_company'
+        : 'exact_match';
+  const netSettlementAbs = Math.round(Math.abs(liquidationNetDiff) * 100) / 100;
+
+  const totalAttachmentCount = files.length + existingAttachments.length;
+  const isReceiptForm = requestType === 'reimbursement' || requestType === 'liquidation';
+  const requiresReceipt = isReceiptForm;
   const requiresMedCert =
     requestType === 'leave' && subtype === 'sick' && (computedDays ?? 0) >= 2;
   const attachmentRequired = requiresReceipt || requiresMedCert;
 
-  const addValidatedFiles = (incoming: File[]) => {
+  const addValidatedFiles = async (incoming: File[]) => {
+    if (incoming.length === 0) return;
+
     const allowedMime = (f: File) =>
       f.type.startsWith('image/') ||
       f.type === 'application/pdf' ||
@@ -322,18 +508,58 @@ export function NewRequestModal({ open, formType, onClose }: NewRequestModalProp
       );
     }
 
-    const validSize = validType.filter((f) => f.size <= 10 * 1024 * 1024);
-    if (validSize.length < validType.length) {
-      toast('File too large', 'Each receipt or document must be 10 MB or smaller.', 'error');
+    // Allow raw mobile camera photos up to 25 MB before client-side compression; PDFs max 10 MB
+    const withinRawLimit = validType.filter((f) => {
+      const isPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+      return isPdf ? f.size <= 10 * 1024 * 1024 : f.size <= 25 * 1024 * 1024;
+    });
+    if (withinRawLimit.length < validType.length) {
+      toast(
+        'File too large',
+        'PDFs must be 10 MB or smaller; raw receipt photos up to 25 MB are auto-compressed.',
+        'error'
+      );
     }
+    if (withinRawLimit.length === 0) return;
 
-    if (validSize.length > 0) {
-      setFiles((prev) => [...prev, ...validSize]);
+    setCompressingFiles(true);
+    try {
+      const processed = await Promise.all(withinRawLimit.map((f) => compressReceiptImage(f)));
+      const finalReady = processed.filter((res) => res.file.size <= 10 * 1024 * 1024);
+      if (finalReady.length < processed.length) {
+        toast('File still too large', 'Each attachment must be 10 MB or smaller.', 'error');
+      }
+      if (finalReady.length > 0) {
+        const nextBadges: Record<string, string> = {};
+        let totalOriginal = 0;
+        let totalCompressed = 0;
+        let compressedCount = 0;
+        for (const item of finalReady) {
+          if (item.wasCompressed) {
+            compressedCount += 1;
+            totalOriginal += item.originalSize;
+            totalCompressed += item.compressedSize;
+            nextBadges[`${item.file.name}-${item.file.size}`] =
+              `${formatFileSize(item.originalSize)} → ${formatFileSize(item.compressedSize)} (-${item.savedPercent}%)`;
+          }
+        }
+        if (compressedCount > 0) {
+          setCompressionBadges((prev) => ({ ...prev, ...nextBadges }));
+          toast(
+            `Optimized ${compressedCount} receipt ${compressedCount === 1 ? 'photo' : 'photos'}`,
+            `Shrunk ${formatFileSize(totalOriginal)} → ${formatFileSize(totalCompressed)} for fast mobile upload.`,
+            'info'
+          );
+        }
+        setFiles((prev) => [...prev, ...finalReady.map((r) => r.file)]);
+      }
+    } finally {
+      setCompressingFiles(false);
     }
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    addValidatedFiles(Array.from(e.target.files ?? []));
+    void addValidatedFiles(Array.from(e.target.files ?? []));
     e.target.value = '';
   };
 
@@ -341,7 +567,7 @@ export function NewRequestModal({ open, formType, onClose }: NewRequestModalProp
     e.preventDefault();
     e.stopPropagation();
     setDragActive(false);
-    addValidatedFiles(Array.from(e.dataTransfer.files ?? []));
+    void addValidatedFiles(Array.from(e.dataTransfer.files ?? []));
   };
 
   // Reimbursement line helpers
@@ -405,6 +631,252 @@ export function NewRequestModal({ open, formType, onClose }: NewRequestModalProp
   const removeCaItem = (index: number) =>
     setCaBudgetItems((prev) => (prev.length > 1 ? prev.filter((_, idx) => idx !== index) : prev));
 
+  const buildRequestPayload = (targetStatus: 'draft' | 'pending') => {
+    const cleanTitle =
+      title.trim() ||
+      `${REQUEST_TYPE_META[requestType].shortLabel} — ${
+        SUBTYPE_OPTIONS[requestType].find((s) => s.value === subtype)?.label ?? subtype
+      }`;
+
+    const cleanLineItems = isReceiptForm
+      ? lineItems.filter((i) => i.description.trim() || Number(i.amount) > 0)
+      : undefined;
+
+    const cleanObStops =
+      requestType === 'official_business'
+        ? obItinerary.filter((s) => s.hospital_or_client.trim())
+        : undefined;
+
+    const cleanCaItems =
+      requestType === 'cash_advance'
+        ? caBudgetItems.filter((i) => i.description.trim() || Number(i.amount) > 0)
+        : undefined;
+
+    const firstReceipt = cleanLineItems?.[0];
+    const allOrNumbers = cleanLineItems
+      ?.map((i) => i.receipt_no?.trim())
+      .filter(Boolean)
+      .join(', ');
+    const allVendors = Array.from(
+      new Set(cleanLineItems?.map((i) => i.vendor?.trim()).filter(Boolean))
+    ).join(', ');
+    const obHospitals = cleanObStops?.map((s) => s.hospital_or_client.trim()).join(' · ');
+
+    return {
+      employee_id: profile.id,
+      parent_request_id: requestType === 'liquidation' ? parentCaId || null : null,
+      status: targetStatus,
+      request_type: requestType,
+      subtype,
+      title: cleanTitle,
+      description: description.trim() || cleanTitle,
+      priority,
+      start_date:
+        requestType === 'leave' ||
+        requestType === 'overtime' ||
+        requestType === 'official_business' ||
+        requestType === 'other'
+          ? startDate
+          : requestType === 'cash_advance'
+            ? dateNeeded
+            : null,
+      end_date:
+        requestType === 'leave'
+          ? halfDay
+            ? startDate
+            : endDate
+          : requestType === 'official_business' ||
+              (requestType === 'other' && subtype === 'schedule_change')
+            ? endDate
+            : null,
+      start_time:
+        requestType === 'overtime' || requestType === 'official_business'
+          ? startTime
+          : requestType === 'other' && subtype === 'undertime'
+            ? undertimeDeparture
+            : null,
+      end_time:
+        requestType === 'overtime' || requestType === 'official_business'
+          ? endTime
+          : requestType === 'other' && subtype === 'undertime'
+            ? undertimeRegularEnd
+            : null,
+      total_days: computedDays,
+      total_hours:
+        requestType === 'overtime'
+          ? netOtHours
+          : requestType === 'other' && subtype === 'undertime'
+            ? undertimeHours
+            : null,
+      destination:
+        requestType === 'official_business'
+          ? destination.trim()
+          : requestType === 'cash_advance' || requestType === 'liquidation'
+            ? tripLocation.trim()
+            : null,
+      client_or_hospital:
+        requestType === 'official_business'
+          ? obHospitals || null
+          : isReceiptForm
+            ? chargeToAccount.trim() || costCenter
+            : null,
+      amount: isReceiptForm
+        ? reimbursementTotal
+        : requestType === 'cash_advance'
+          ? cashAdvanceTotal
+          : null,
+      expense_date: isReceiptForm ? firstReceipt?.expense_date || todayIso() : null,
+      merchant_name: isReceiptForm ? allVendors || firstReceipt?.vendor || null : null,
+      receipt_or_number: isReceiptForm ? allOrNumbers || null : null,
+      payment_method:
+        requestType === 'reimbursement' ||
+        requestType === 'cash_advance' ||
+        (requestType === 'liquidation' && settlementDirection === 'reimburse_employee')
+          ? paymentMethod
+          : null,
+      metadata: {
+        employee_signature: signature || undefined,
+        employee_signature_type: signatureMode,
+
+        ...(requestType === 'leave' && {
+          leave_pay_type: leavePayType,
+          half_day: halfDay,
+          half_day_period: halfDay ? halfDayPeriod : undefined,
+          return_to_work_date: returnToWorkDate || undefined,
+          cover_person: coverPerson.trim() || undefined,
+          contact_during_leave: contactDuringLeave.trim() || undefined,
+          handover_notes: handoverNotes.trim() || undefined,
+        }),
+
+        ...(requestType === 'overtime' && {
+          ot_filing_mode: otFilingMode,
+          dole_rate_label: DOLE_OT_RATES[subtype]?.multiplier,
+          break_minutes: Number(breakMinutes) || 0,
+          payroll_cutoff: payrollCutoff,
+          deliverable_ref: deliverableRef.trim() || undefined,
+        }),
+
+        ...(isReceiptForm && {
+          cost_center: costCenter,
+          charge_to_account: chargeToAccount.trim() || undefined,
+          line_items: cleanLineItems,
+          vat_total: Math.round(vatTotal * 100) / 100,
+          non_vat_total: Math.round(nonVatTotal * 100) / 100,
+          bank_or_gcash_details: bankOrGcashDetails.trim() || undefined,
+        }),
+
+        ...(requestType === 'liquidation' && {
+          parent_ca_reference:
+            selectedParentCa?.reference_no ||
+            editingRequest?.metadata?.parent_ca_reference ||
+            undefined,
+          parent_ca_title:
+            selectedParentCa?.title || editingRequest?.metadata?.parent_ca_title || undefined,
+          trip_or_event_location: tripLocation.trim() || undefined,
+          cash_advanced_amount: parsedCashAdvanced,
+          total_liquidated_amount: reimbursementTotal,
+          net_settlement_amount: netSettlementAbs,
+          settlement_direction: settlementDirection,
+          refund_method:
+            settlementDirection === 'refund_to_company' ? refundMethod : undefined,
+          refund_reference:
+            settlementDirection === 'refund_to_company'
+              ? refundReference.trim() || undefined
+              : undefined,
+        }),
+
+        ...(requestType === 'official_business' && {
+          ob_itinerary: cleanObStops,
+          dtr_attendance_credit: dtrCredit,
+          transportation_mode: transportationMode,
+          vehicle_plate_no: vehiclePlateNo.trim() || undefined,
+          estimated_field_budget:
+            Number(estimatedFieldBudget) > 0 ? Number(estimatedFieldBudget) : undefined,
+        }),
+
+        ...(requestType === 'cash_advance' && {
+          date_needed: dateNeeded || undefined,
+          liquidation_date: liquidationDate || undefined,
+          trip_or_event_location: tripLocation.trim() || undefined,
+          budget_items: cleanCaItems,
+          bank_or_gcash_details: bankOrGcashDetails.trim() || undefined,
+          liquidation_undertaking_accepted: liquidationAccepted,
+        }),
+
+        ...(requestType === 'other' && {
+          ...(subtype === 'undertime' && {
+            undertime_departure_time: undertimeDeparture,
+            undertime_regular_end: undertimeRegularEnd,
+            undertime_hours: undertimeHours ?? undefined,
+          }),
+          ...(subtype === 'schedule_change' && {
+            schedule_work_mode: scheduleWorkMode,
+            current_schedule: currentSchedule.trim() || undefined,
+            requested_schedule: requestedSchedule.trim() || undefined,
+          }),
+          ...(subtype === 'coe' && {
+            coe_purpose: coePurpose,
+            coe_with_compensation: coeWithComp,
+            coe_addressed_to: coeAddressedTo.trim() || undefined,
+            coe_format: coeFormat,
+          }),
+          ...(subtype === 'payslip_copy' && {
+            payroll_doc_type: payrollDocType,
+            payroll_coverage_period: payrollCoverage.trim() || undefined,
+          }),
+          ...(subtype === 'supply_it' && {
+            supply_category: supplyCategory,
+            supply_quantity: supplyQuantity.trim() || undefined,
+          }),
+        }),
+      },
+    };
+  };
+
+  const handleSaveDraft = async () => {
+    setSavingDraft(true);
+    try {
+      const payload = buildRequestPayload('draft');
+      const saved =
+        editingRequest && isEditingDraft
+          ? await updateForm(editingRequest.id, payload, files, removedAttachments, 'draft')
+          : await submitForm(payload, files);
+
+      toast(
+        `Draft saved (${saved.reference_no})`,
+        'Private to you — snap more receipts anytime and sign when ready to submit.',
+        'info'
+      );
+      onClose();
+    } catch (err) {
+      toast(
+        'Could not save draft',
+        err instanceof Error ? err.message : 'Unable to save draft right now.',
+        'error'
+      );
+    } finally {
+      setSavingDraft(false);
+    }
+  };
+
+  const handleDeleteDraft = async () => {
+    if (!editingRequest || !isEditingDraft) return;
+    setDeletingDraft(true);
+    try {
+      await deleteDraft(editingRequest.id);
+      toast('Draft deleted', `${editingRequest.reference_no} was removed permanently.`, 'info');
+      onClose();
+    } catch (err) {
+      toast(
+        'Delete failed',
+        err instanceof Error ? err.message : 'Unable to delete draft.',
+        'error'
+      );
+    } finally {
+      setDeletingDraft(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -418,7 +890,7 @@ export function NewRequestModal({ open, formType, onClose }: NewRequestModalProp
       return;
     }
 
-    if (requiresMedCert && files.length === 0) {
+    if (requiresMedCert && totalAttachmentCount === 0) {
       toast(
         'Medical Certificate required',
         'Please attach a photo or PDF of your Medical Certificate for Sick Leave of 2 or more days.',
@@ -436,16 +908,24 @@ export function NewRequestModal({ open, formType, onClose }: NewRequestModalProp
       return;
     }
 
-    if (requestType === 'reimbursement') {
-      if (reimbursementTotal <= 0) {
+    if (requestType === 'reimbursement' || requestType === 'liquidation') {
+      if (requestType === 'liquidation' && parsedCashAdvanced <= 0) {
         toast(
-          'Enter expense amount',
-          'Add at least one expense row with an amount greater than ₱0.',
+          'Enter Cash Advanced amount',
+          'Select your disbursed Cash Advance or enter the Cash Advanced amount in PHP.',
           'error'
         );
         return;
       }
-      if (files.length === 0) {
+      if (reimbursementTotal <= 0) {
+        toast(
+          'Enter receipt amount',
+          'Add at least one itemized BIR receipt row with an amount greater than ₱0.',
+          'error'
+        );
+        return;
+      }
+      if (totalAttachmentCount === 0) {
         toast(
           'Official Receipt required',
           'Please upload at least 1 photo or PDF of your BIR Sales Invoice / Official Receipt.',
@@ -494,196 +974,26 @@ export function NewRequestModal({ open, formType, onClose }: NewRequestModalProp
       }
     }
 
-    const cleanTitle =
-      title.trim() ||
-      `${REQUEST_TYPE_META[requestType].shortLabel} — ${
-        SUBTYPE_OPTIONS[requestType].find((s) => s.value === subtype)?.label ?? subtype
-      }`;
-
-    const cleanLineItems =
-      requestType === 'reimbursement'
-        ? lineItems.filter((i) => i.description.trim() || Number(i.amount) > 0)
-        : undefined;
-
-    const cleanObStops =
-      requestType === 'official_business'
-        ? obItinerary.filter((s) => s.hospital_or_client.trim())
-        : undefined;
-
-    const cleanCaItems =
-      requestType === 'cash_advance'
-        ? caBudgetItems.filter((i) => i.description.trim() || Number(i.amount) > 0)
-        : undefined;
-
-    const firstReceipt = cleanLineItems?.[0];
-    const allOrNumbers = cleanLineItems
-      ?.map((i) => i.receipt_no?.trim())
-      .filter(Boolean)
-      .join(', ');
-    const allVendors = Array.from(
-      new Set(cleanLineItems?.map((i) => i.vendor?.trim()).filter(Boolean))
-    ).join(', ');
-    const obHospitals = cleanObStops?.map((s) => s.hospital_or_client.trim()).join(' · ');
-
     setSubmitting(true);
     try {
-      const created = await submitForm(
-        {
-          employee_id: profile.id,
-          request_type: requestType,
-          subtype,
-          title: cleanTitle,
-          description: description.trim() || cleanTitle,
-          priority,
-          start_date:
-            requestType === 'leave' ||
-            requestType === 'overtime' ||
-            requestType === 'official_business' ||
-            requestType === 'other'
-              ? startDate
-              : requestType === 'cash_advance'
-                ? dateNeeded
-                : null,
-          end_date:
-            requestType === 'leave'
-              ? halfDay
-                ? startDate
-                : endDate
-              : requestType === 'official_business' ||
-                  (requestType === 'other' && subtype === 'schedule_change')
-                ? endDate
-                : null,
-          start_time:
-            requestType === 'overtime' || requestType === 'official_business'
-              ? startTime
-              : requestType === 'other' && subtype === 'undertime'
-                ? undertimeDeparture
-                : null,
-          end_time:
-            requestType === 'overtime' || requestType === 'official_business'
-              ? endTime
-              : requestType === 'other' && subtype === 'undertime'
-                ? undertimeRegularEnd
-                : null,
-          total_days: computedDays,
-          total_hours:
-            requestType === 'overtime'
-              ? netOtHours
-              : requestType === 'other' && subtype === 'undertime'
-                ? undertimeHours
-                : null,
-          destination:
-            requestType === 'official_business'
-              ? destination.trim()
-              : requestType === 'cash_advance'
-                ? tripLocation.trim()
-                : null,
-          client_or_hospital:
-            requestType === 'official_business'
-              ? obHospitals || null
-              : requestType === 'reimbursement'
-                ? chargeToAccount.trim() || costCenter
-                : null,
-          amount:
-            requestType === 'reimbursement'
-              ? reimbursementTotal
-              : requestType === 'cash_advance'
-                ? cashAdvanceTotal
-                : null,
-          expense_date:
-            requestType === 'reimbursement'
-              ? firstReceipt?.expense_date || todayIso()
-              : null,
-          merchant_name:
-            requestType === 'reimbursement' ? allVendors || firstReceipt?.vendor || null : null,
-          receipt_or_number: requestType === 'reimbursement' ? allOrNumbers || null : null,
-          payment_method:
-            requestType === 'reimbursement' || requestType === 'cash_advance'
-              ? paymentMethod
-              : null,
-          metadata: {
-            employee_signature: signature,
-            employee_signature_mode: signatureMode,
-
-            ...(requestType === 'leave' && {
-              leave_pay_type: leavePayType,
-              half_day: halfDay,
-              half_day_period: halfDay ? halfDayPeriod : undefined,
-              return_to_work_date: returnToWorkDate || undefined,
-              cover_person: coverPerson.trim() || undefined,
-              contact_during_leave: contactDuringLeave.trim() || undefined,
-              handover_notes: handoverNotes.trim() || undefined,
-            }),
-
-            ...(requestType === 'overtime' && {
-              ot_filing_mode: otFilingMode,
-              dole_rate_label: DOLE_OT_RATES[subtype]?.multiplier,
-              break_minutes: Number(breakMinutes) || 0,
-              payroll_cutoff: payrollCutoff,
-              deliverable_reference: deliverableRef.trim() || undefined,
-            }),
-
-            ...(requestType === 'reimbursement' && {
-              cost_center: costCenter,
-              charge_to_account: chargeToAccount.trim() || undefined,
-              line_items: cleanLineItems,
-              vat_total: Math.round(vatTotal * 100) / 100,
-              non_vat_total: Math.round(nonVatTotal * 100) / 100,
-              bank_or_gcash_details: bankOrGcashDetails.trim() || undefined,
-            }),
-
-            ...(requestType === 'official_business' && {
-              ob_itinerary: cleanObStops,
-              dtr_attendance_credit: dtrCredit,
-              transportation_mode: transportationMode,
-              vehicle_plate_no: vehiclePlateNo.trim() || undefined,
-              estimated_field_budget:
-                Number(estimatedFieldBudget) > 0 ? Number(estimatedFieldBudget) : undefined,
-            }),
-
-            ...(requestType === 'cash_advance' && {
-              date_needed: dateNeeded || undefined,
-              liquidation_date: liquidationDate || undefined,
-              trip_or_event_location: tripLocation.trim() || undefined,
-              budget_items: cleanCaItems,
-              bank_or_gcash_details: bankOrGcashDetails.trim() || undefined,
-              liquidation_undertaking_accepted: liquidationAccepted,
-            }),
-
-            ...(requestType === 'other' && {
-              ...(subtype === 'undertime' && {
-                undertime_departure_time: undertimeDeparture,
-                undertime_regular_end: undertimeRegularEnd,
-                undertime_hours: undertimeHours ?? undefined,
-              }),
-              ...(subtype === 'schedule_change' && {
-                schedule_work_mode: scheduleWorkMode,
-                current_schedule: currentSchedule.trim() || undefined,
-                requested_schedule: requestedSchedule.trim() || undefined,
-              }),
-              ...(subtype === 'coe' && {
-                coe_purpose: coePurpose,
-                coe_with_compensation: coeWithComp,
-                coe_addressed_to: coeAddressedTo.trim() || undefined,
-                coe_format: coeFormat,
-              }),
-              ...(subtype === 'payslip_copy' && {
-                payroll_doc_type: payrollDocType,
-                payroll_coverage_period: payrollCoverage.trim() || undefined,
-              }),
-              ...(subtype === 'supply_it' && {
-                supply_category: supplyCategory,
-                supply_quantity: supplyQuantity.trim() || undefined,
-              }),
-            }),
-          },
-        },
-        files
-      );
+      const payload = buildRequestPayload('pending');
+      const result = editingRequest
+        ? await updateForm(
+            editingRequest.id,
+            payload,
+            files,
+            removedAttachments,
+            editingRequest.status
+          )
+        : await submitForm(payload, files);
 
       toast(
-        `Digital form submitted (${created.reference_no})`,
-        `Delivered immediately to ${REQUEST_TYPE_META[requestType].routedTo}.`
+        isEditingRevision
+          ? `Revision resubmitted (${result.reference_no})`
+          : `Digital form submitted (${result.reference_no})`,
+        isEditingRevision
+          ? `Updated form returned to ${REQUEST_TYPE_META[requestType].routedTo} under the same reference number.`
+          : `Delivered immediately to ${REQUEST_TYPE_META[requestType].routedTo}.`
       );
       onClose();
     } catch (err) {
@@ -732,10 +1042,19 @@ export function NewRequestModal({ open, formType, onClose }: NewRequestModalProp
               </div>
               <div className="min-w-0">
                 <p className="text-[11px] font-bold tracking-[0.1em] text-[#e6d8bf] uppercase">
-                  {formMeta.formCode} · Routed to {formMeta.routedTo}
+                  {formMeta.formCode} ·{' '}
+                  {isEditingRevision
+                    ? `Revising ${editingRequest?.reference_no} (Rev #${(editingRequest?.revision_count ?? 0) + 1})`
+                    : isEditingDraft
+                      ? `Editing Draft ${editingRequest?.reference_no}`
+                      : `Routed to ${formMeta.routedTo}`}
                 </p>
                 <h2 className="mt-0.5 text-lg font-semibold tracking-[-0.02em] text-[#fdfbf7] sm:text-xl">
-                  {formMeta.label} Form
+                  {isEditingRevision
+                    ? `Revise ${formMeta.label}`
+                    : isEditingDraft
+                      ? `Continue ${formMeta.label} Draft`
+                      : `${formMeta.label} Form`}
                 </h2>
                 <p className="mt-0.5 truncate text-xs text-[#dfd0b6]/85">
                   {profile.full_name} · {profile.employee_code} · {profile.department}
@@ -756,6 +1075,42 @@ export function NewRequestModal({ open, formType, onClose }: NewRequestModalProp
         {/* Scrollable Beige Body with Elevated Ivory Cards */}
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
           <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
+            {isEditingRevision && editingRequest && (
+              <div className="flex items-start gap-3 rounded-[20px] border border-orange-300 bg-orange-50/95 p-4 text-xs text-orange-950 shadow-2xs">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-orange-500 text-white">
+                  <RotateCcw className="h-4 w-4" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-bold tracking-wide text-orange-900 uppercase">
+                    Returned for Revision · Ref {editingRequest.reference_no}
+                  </p>
+                  <p className="mt-1 text-sm font-medium text-orange-950">
+                    “
+                    {editingRequest.boss_remarks ||
+                      editingRequest.accounting_remarks ||
+                      editingRequest.hr_remarks ||
+                      'Please review the flagged items, update your details or receipts, and resubmit.'}
+                    ”
+                  </p>
+                  <p className="mt-1 text-[11px] text-orange-800">
+                    Updating and resubmitting keeps the same reference number and restarts review.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {isEditingDraft && editingRequest && (
+              <div className="flex items-center justify-between gap-3 rounded-[20px] border border-[#163362]/20 bg-[#ede6d8]/90 px-4 py-3 text-xs text-[#0f2344]">
+                <div className="flex items-center gap-2.5">
+                  <Save className="h-4 w-4 text-[#163362]" />
+                  <span>
+                    <strong>Draft Mode ({editingRequest.reference_no}):</strong> Private to you until
+                    you tap <strong>Sign &amp; Submit</strong>. Add receipts anytime as you travel.
+                  </span>
+                </div>
+              </div>
+            )}
+
             {/* Section 01: Classification & Subject */}
             <div className={SECTION_CARD}>
               <div className="flex items-center justify-between gap-2">
@@ -778,7 +1133,9 @@ export function NewRequestModal({ open, formType, onClose }: NewRequestModalProp
                             ? 'Field Work / OB Type'
                             : requestType === 'cash_advance'
                               ? 'Cash Advance Type'
-                              : 'HR / Admin Request Type'}
+                              : requestType === 'liquidation'
+                                ? 'Liquidation Category'
+                                : 'HR / Admin Request Type'}
                   </label>
                   <select
                     value={subtype}
@@ -840,7 +1197,9 @@ export function NewRequestModal({ open, formType, onClose }: NewRequestModalProp
                             ? 'e.g., RayOne EMV clinical support — Makati Med & Asian Hospital'
                             : requestType === 'cash_advance'
                               ? 'e.g., Cebu 3-day hospital coverage & hotel allowance'
-                              : 'e.g., COE with compensation for Japan visa / Undertime permit'
+                              : requestType === 'liquidation'
+                                ? 'e.g., Liquidation for CA-2026-0014 — Cebu 3-day hospital coverage'
+                                : 'e.g., COE with compensation for Japan visa / Undertime permit'
                   }
                   className={INPUT_CLS}
                 />
@@ -1131,10 +1490,82 @@ export function NewRequestModal({ open, formType, onClose }: NewRequestModalProp
               </div>
             )}
 
-            {/* ================= 3. EXPENSE REIMBURSEMENT (PH BIR) ================= */}
-            {requestType === 'reimbursement' && (
+            {/* ================= 3 & 5B. EXPENSE REIMBURSEMENT / CASH ADVANCE LIQUIDATION (PH BIR) ================= */}
+            {isReceiptForm && (
               <div className={SECTION_CARD}>
-                <span className={SECTION_EYEBROW}>02 · Expense Details &amp; BIR Receipts</span>
+                <span className={SECTION_EYEBROW}>
+                  {requestType === 'liquidation'
+                    ? '02 · Cash Advance Link, BIR Receipts & Settlement'
+                    : '02 · Expense Details & BIR Receipts'}
+                </span>
+
+                {requestType === 'liquidation' && (
+                  <div className="space-y-3 rounded-2xl border border-[#163362]/20 bg-[#ede6d8]/65 p-3.5 sm:p-4">
+                    <div className="flex items-center gap-2 text-xs font-bold text-[#0f2344]">
+                      <FileCheck2 className="h-4 w-4 text-[#163362]" />
+                      <span>Link Disbursed Cash Advance (MQ-FIN-02)</span>
+                    </div>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <div className="sm:col-span-2">
+                        <label className={LABEL_CLS}>Select Your Cash Advance</label>
+                        <select
+                          value={parentCaId}
+                          onChange={(e) => {
+                            const id = e.target.value;
+                            setParentCaId(id);
+                            const ca = myRequests.find((r) => r.id === id);
+                            if (ca) {
+                              if (ca.amount != null) setCashAdvancedAmount(String(ca.amount));
+                              if (ca.metadata?.trip_or_event_location || ca.destination) {
+                                setTripLocation(
+                                  String(ca.metadata?.trip_or_event_location || ca.destination || '')
+                                );
+                              }
+                              if (!title.trim()) {
+                                setTitle(`Liquidation for ${ca.reference_no} — ${ca.title}`);
+                              }
+                            }
+                          }}
+                          className={INPUT_CLS}
+                        >
+                          <option value="">
+                            {eligibleCashAdvances.length > 0
+                              ? '— Select an active Cash Advance (or enter manually) —'
+                              : '— No unliquidated portal Cash Advance found (manual entry) —'}
+                          </option>
+                          {eligibleCashAdvances.map((ca) => (
+                            <option key={ca.id} value={ca.id}>
+                              {ca.reference_no} · {formatPHP(ca.amount)} · {ca.title}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className={LABEL_CLS}>Cash Advanced (PHP) *</label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          required
+                          value={cashAdvancedAmount}
+                          onChange={(e) => setCashAdvancedAmount(e.target.value)}
+                          placeholder="₱0.00"
+                          className={`${INPUT_CLS} border-[#163362]/45 bg-[#fdfbf7] font-bold text-[#0f2344]`}
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className={LABEL_CLS}>Trip / Event / Activity Location</label>
+                      <input
+                        type="text"
+                        value={tripLocation}
+                        onChange={(e) => setTripLocation(e.target.value)}
+                        placeholder="e.g., Cebu / Davao / SMX Convention"
+                        className={INPUT_CLS}
+                      />
+                    </div>
+                  </div>
+                )}
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
@@ -1285,13 +1716,45 @@ export function NewRequestModal({ open, formType, onClose }: NewRequestModalProp
                     </div>
                     <div>
                       <p className="text-[10px] font-semibold tracking-wider text-[#e6d8bf] uppercase">
-                        Grand Total
+                        {requestType === 'liquidation' ? 'Total Liquidated' : 'Grand Total'}
                       </p>
                       <p className="mt-0.5 text-sm font-extrabold text-[#fdfbf7] sm:text-base">
                         {formatPHP(reimbursementTotal)}
                       </p>
                     </div>
                   </div>
+
+                  {/* Cash Advance Liquidation Net Settlement Card */}
+                  {requestType === 'liquidation' && (
+                    <div
+                      className={`mt-2.5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3.5 ${
+                        settlementDirection === 'refund_to_company'
+                          ? 'border-amber-300 bg-amber-50 text-amber-950'
+                          : settlementDirection === 'reimburse_employee'
+                            ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
+                            : 'border-teal-300 bg-teal-50 text-teal-950'
+                      }`}
+                    >
+                      <div className="space-y-0.5 text-xs">
+                        <p className="font-bold tracking-wider uppercase opacity-80">
+                          {settlementDirection === 'refund_to_company'
+                            ? 'Unspent Cash — Refund Due to MediQ'
+                            : settlementDirection === 'reimburse_employee'
+                              ? 'Over-Budget — Excess Payable to Employee'
+                              : 'Exact Match — Fully Liquidated'}
+                        </p>
+                        <p className="text-[11px] opacity-85">
+                          Cash Advanced {formatPHP(parsedCashAdvanced)} − Receipts{' '}
+                          {formatPHP(reimbursementTotal)}
+                        </p>
+                      </div>
+                      <p className="text-lg font-extrabold tabular-nums">
+                        {settlementDirection === 'exact_match'
+                          ? '₱0.00'
+                          : formatPHP(netSettlementAbs)}
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 {/* Dedicated Official Receipt File Uploader */}
@@ -1305,7 +1768,7 @@ export function NewRequestModal({ open, formType, onClose }: NewRequestModalProp
                   className={`rounded-2xl border-2 border-dashed p-4 transition ${
                     dragActive
                       ? 'border-[#163362] bg-[#ede6d8]'
-                      : files.length === 0
+                      : totalAttachmentCount === 0
                         ? 'border-[#c8bba4] bg-[#f4efe6]/75'
                         : 'border-[#163362]/50 bg-[#ede6d8]/55'
                   }`}
@@ -1326,15 +1789,15 @@ export function NewRequestModal({ open, formType, onClose }: NewRequestModalProp
                     </div>
                     <span
                       className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                        files.length > 0
+                        totalAttachmentCount > 0
                           ? 'bg-[#163362] text-[#f5efe4]'
                           : 'bg-[#fbeaea] text-[#b53636]'
                       }`}
                     >
-                      {files.length > 0 ? (
+                      {totalAttachmentCount > 0 ? (
                         <>
                           <CheckCircle2 className="h-3.5 w-3.5" />
-                          {files.length} Receipt{files.length === 1 ? '' : 's'} Ready
+                          {totalAttachmentCount} Receipt{totalAttachmentCount === 1 ? '' : 's'} Ready
                         </>
                       ) : (
                         <>
@@ -1369,12 +1832,54 @@ export function NewRequestModal({ open, formType, onClose }: NewRequestModalProp
                       />
                     </label>
                     <span className="text-[11px] text-[#757982]">
-                      Encrypted in private MediQ storage
+                      {compressingFiles
+                        ? 'Optimizing mobile photo for fast upload...'
+                        : 'Auto-compressed for mobile · Private MediQ storage'}
                     </span>
                   </div>
 
-                  {filePreviews.length > 0 && (
+                  {(existingAttachments.length > 0 || filePreviews.length > 0) && (
                     <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {existingAttachments.map((att) => (
+                        <div
+                          key={att.id}
+                          className="flex items-center gap-2.5 rounded-xl border border-[#163362]/25 bg-[#fdfbf7] p-2 shadow-2xs"
+                        >
+                          {att.mime_type.startsWith('image/') && att.signedUrl ? (
+                            <img
+                              src={att.signedUrl}
+                              alt={att.file_name}
+                              className="h-12 w-12 shrink-0 rounded-lg border border-[#dfd5c5] object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-[#dfd5c5] bg-[#f4efe6] text-[#163362]">
+                              <FileText className="h-5 w-5" />
+                            </div>
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-xs font-semibold text-[#0d1c36]">
+                              {att.file_name}
+                            </p>
+                            <p className="text-[11px] text-[#163362]">
+                              Saved Attachment · {(att.file_size / 1024).toFixed(0)} KB
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setExistingAttachments((prev) => prev.filter((a) => a.id !== att.id));
+                              setRemovedAttachments((prev) => [
+                                ...prev,
+                                { id: att.id, file_path: att.file_path },
+                              ]);
+                            }}
+                            className="grid h-7 w-7 cursor-pointer place-items-center rounded-full text-[#757982] hover:bg-[#fbeaea] hover:text-[#b53636]"
+                            title="Remove saved receipt"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+                      ))}
                       {filePreviews.map(({ file, isImage, url }, idx) => (
                         <div
                           key={`${file.name}-${idx}`}
@@ -1397,8 +1902,13 @@ export function NewRequestModal({ open, formType, onClose }: NewRequestModalProp
                             </p>
                             <p className="text-[11px] text-[#5c6370]">
                               {isImage ? 'Receipt Photo' : 'PDF Invoice'} ·{' '}
-                              {(file.size / 1024).toFixed(0)} KB
+                              {formatFileSize(file.size)}
                             </p>
+                            {compressionBadges[`${file.name}-${file.size}`] && (
+                              <p className="mt-0.5 text-[10px] font-semibold text-emerald-700">
+                                Optimized: {compressionBadges[`${file.name}-${file.size}`]}
+                              </p>
+                            )}
                           </div>
                           <button
                             type="button"
@@ -1414,33 +1924,74 @@ export function NewRequestModal({ open, formType, onClose }: NewRequestModalProp
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className={LABEL_CLS}>Preferred Payout Method</label>
-                    <select
-                      value={paymentMethod}
-                      onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                      className={INPUT_CLS}
-                    >
-                      {Object.entries(PAYMENT_METHOD_LABELS).map(([k, label]) => (
-                        <option key={k} value={k}>
-                          {label}
+                {requestType === 'liquidation' && settlementDirection === 'refund_to_company' ? (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className={LABEL_CLS}>Unspent Cash Refund Method</label>
+                      <select
+                        value={refundMethod}
+                        onChange={(e) => setRefundMethod(e.target.value)}
+                        className={INPUT_CLS}
+                      >
+                        <option value="Bank Transfer to MediQ Account">
+                          Bank Transfer to MediQ Account
                         </option>
-                      ))}
-                    </select>
+                        <option value="GCash Transfer to Accounting">
+                          GCash Transfer to Accounting
+                        </option>
+                        <option value="Cash Returned to Accounting Desk">
+                          Cash Returned to Accounting Desk
+                        </option>
+                        <option value="Deduct from Next Payroll">Deduct from Next Payroll</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className={LABEL_CLS}>
+                        Deposit / Transfer Ref # (Optional — attach slip above)
+                      </label>
+                      <input
+                        type="text"
+                        value={refundReference}
+                        onChange={(e) => setRefundReference(e.target.value)}
+                        placeholder="e.g., BPI-REF-20261201 or Cash Receipt #"
+                        className={INPUT_CLS}
+                      />
+                    </div>
                   </div>
-                  <div>
-                    <label className={LABEL_CLS}>Bank Account / GCash Number *</label>
-                    <input
-                      type="text"
-                      required
-                      value={bankOrGcashDetails}
-                      onChange={(e) => setBankOrGcashDetails(e.target.value)}
-                      placeholder="e.g., BPI 3049-xxxx-xx or GCash 0917-xxx-xxxx"
-                      className={INPUT_CLS}
-                    />
+                ) : requestType === 'reimbursement' ||
+                  (requestType === 'liquidation' && settlementDirection === 'reimburse_employee') ? (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className={LABEL_CLS}>
+                        {requestType === 'liquidation'
+                          ? 'Excess Reimbursement Payout Method'
+                          : 'Preferred Payout Method'}
+                      </label>
+                      <select
+                        value={paymentMethod}
+                        onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
+                        className={INPUT_CLS}
+                      >
+                        {Object.entries(PAYMENT_METHOD_LABELS).map(([k, label]) => (
+                          <option key={k} value={k}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className={LABEL_CLS}>Bank Account / GCash Number *</label>
+                      <input
+                        type="text"
+                        required
+                        value={bankOrGcashDetails}
+                        onChange={(e) => setBankOrGcashDetails(e.target.value)}
+                        placeholder="e.g., BPI 3049-xxxx-xx or GCash 0917-xxx-xxxx"
+                        className={INPUT_CLS}
+                      />
+                    </div>
                   </div>
-                </div>
+                ) : null}
               </div>
             )}
 
@@ -2044,8 +2595,7 @@ export function NewRequestModal({ open, formType, onClose }: NewRequestModalProp
             {/* Section 03: Reason / Detailed Notes & Supporting Attachments */}
             <div className={SECTION_CARD}>
               <span className={SECTION_EYEBROW}>
-                03 · Justification{requestType !== 'reimbursement' ? ', Attachments' : ''} &amp;
-                E-Signature
+                03 · Justification{!isReceiptForm ? ', Attachments' : ''} &amp; E-Signature
               </span>
 
               <div>
@@ -2061,7 +2611,7 @@ export function NewRequestModal({ open, formType, onClose }: NewRequestModalProp
               </div>
 
               {/* Supporting Attachment Upload for Non-Reimbursement Forms */}
-              {requestType !== 'reimbursement' && (
+              {!isReceiptForm && (
                 <div>
                   {requiresMedCert && (
                     <div className="mb-3 flex items-start gap-2.5 rounded-2xl border border-[#e8c6c6] bg-[#fbeaea] px-3.5 py-3 text-xs text-[#7c1d1d]">
@@ -2086,7 +2636,7 @@ export function NewRequestModal({ open, formType, onClose }: NewRequestModalProp
                     className={`rounded-2xl border-2 border-dashed p-4 transition ${
                       dragActive
                         ? 'border-[#163362] bg-[#ede6d8]'
-                        : attachmentRequired && files.length === 0
+                        : attachmentRequired && totalAttachmentCount === 0
                           ? 'border-[#d49a9a] bg-[#fbeaea]/50'
                           : 'border-[#c8bba4] bg-[#f4efe6]/70'
                     }`}
@@ -2101,15 +2651,15 @@ export function NewRequestModal({ open, formType, onClose }: NewRequestModalProp
                       {attachmentRequired && (
                         <span
                           className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                            files.length > 0
+                            totalAttachmentCount > 0
                               ? 'bg-[#163362] text-[#f5efe4]'
                               : 'bg-[#fbeaea] text-[#b53636]'
                           }`}
                         >
-                          {files.length > 0 ? (
+                          {totalAttachmentCount > 0 ? (
                             <>
                               <CheckCircle2 className="h-3 w-3" />
-                              {files.length} attached
+                              {totalAttachmentCount} attached
                             </>
                           ) : (
                             <>
@@ -2146,8 +2696,49 @@ export function NewRequestModal({ open, formType, onClose }: NewRequestModalProp
                       </label>
                     </div>
 
-                    {filePreviews.length > 0 && (
+                    {(existingAttachments.length > 0 || filePreviews.length > 0) && (
                       <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        {existingAttachments.map((att) => (
+                          <div
+                            key={att.id}
+                            className="flex items-center gap-2.5 rounded-xl border border-[#163362]/25 bg-[#fdfbf7] p-2"
+                          >
+                            {att.mime_type.startsWith('image/') && att.signedUrl ? (
+                              <img
+                                src={att.signedUrl}
+                                alt={att.file_name}
+                                className="h-11 w-11 shrink-0 rounded-lg border border-[#dfd5c5] object-cover"
+                              />
+                            ) : (
+                              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[#dfd5c5] bg-[#f4efe6] text-[#163362]">
+                                <FileText className="h-4 w-4" />
+                              </div>
+                            )}
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-xs font-semibold text-[#0d1c36]">
+                                {att.file_name}
+                              </p>
+                              <p className="text-[11px] text-[#163362]">
+                                Saved · {(att.file_size / 1024).toFixed(0)} KB
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setExistingAttachments((prev) =>
+                                  prev.filter((a) => a.id !== att.id)
+                                );
+                                setRemovedAttachments((prev) => [
+                                  ...prev,
+                                  { id: att.id, file_path: att.file_path },
+                                ]);
+                              }}
+                              className="grid h-7 w-7 cursor-pointer place-items-center rounded-full text-[#757982] hover:bg-[#fbeaea] hover:text-[#b53636]"
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                          </div>
+                        ))}
                         {filePreviews.map(({ file, isImage, url }, idx) => (
                           <div
                             key={`${file.name}-${idx}`}
@@ -2198,31 +2789,73 @@ export function NewRequestModal({ open, formType, onClose }: NewRequestModalProp
           </div>
 
           {/* Sticky Dark Navy & Beige Submit Footer */}
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[#dfd5c5] bg-[#ede6d8]/75 px-5 py-3.5 sm:px-6">
-            <span className="hidden text-xs font-medium text-[#5c6370] sm:inline">
-              Encrypted live sync · Routed to {formMeta.routedTo}
-            </span>
-            <div className="flex w-full items-center justify-end gap-2.5 sm:w-auto">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-t border-[#dfd5c5] bg-[#ede6d8]/75 px-4 py-3 pb-[calc(14px+env(safe-area-inset-bottom))] sm:px-6 sm:py-3.5">
+            <div className="flex items-center gap-2">
+              {isEditingDraft && (
+                <button
+                  type="button"
+                  disabled={submitting || savingDraft || deletingDraft}
+                  onClick={handleDeleteDraft}
+                  className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-60"
+                >
+                  {deletingDraft ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Trash2 className="h-3.5 w-3.5" />
+                  )}
+                  Delete Draft
+                </button>
+              )}
+              <span className="hidden text-xs font-medium text-[#5c6370] lg:inline">
+                Encrypted live sync · Routed to {formMeta.routedTo}
+              </span>
+            </div>
+            <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
               <button
                 type="button"
                 onClick={onClose}
-                className="h-11 flex-1 cursor-pointer rounded-full border-[1.5px] border-[#163362] bg-[#fdfbf7] px-5 text-xs font-semibold text-[#0d1c36] transition hover:bg-[#ede6d8] sm:flex-none"
+                className="h-10 cursor-pointer rounded-full border-[1.5px] border-[#dfd5c5] bg-[#fdfbf7] px-4 text-xs font-semibold text-[#5c6370] transition hover:border-[#163362] hover:text-[#0d1c36]"
               >
                 Cancel
               </button>
+              {!isEditingRevision && (
+                <button
+                  type="button"
+                  disabled={submitting || savingDraft || deletingDraft}
+                  onClick={handleSaveDraft}
+                  className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full border-[1.5px] border-[#163362] bg-[#fdfbf7] px-4 text-xs font-semibold text-[#0d1c36] transition hover:bg-[#ede6d8] disabled:opacity-60"
+                >
+                  {savingDraft ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Save className="h-3.5 w-3.5" />
+                  )}
+                  {savingDraft
+                    ? 'Saving...'
+                    : isEditingDraft
+                      ? 'Update Draft'
+                      : 'Save Draft'}
+                </button>
+              )}
               <button
                 type="submit"
-                disabled={submitting}
-                className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-gradient-to-b from-[#163362] to-[#071329] px-6 text-xs font-semibold text-[#f7f2e8] shadow-sm transition hover:from-[#214580] hover:to-[#0d2040] disabled:opacity-60 sm:flex-none"
+                disabled={submitting || savingDraft || deletingDraft}
+                className="inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-gradient-to-b from-[#163362] to-[#071329] px-5 text-xs font-semibold text-[#f7f2e8] shadow-sm transition hover:from-[#214580] hover:to-[#0d2040] disabled:opacity-60 sm:flex-none"
               >
                 {submitting ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
+                ) : isEditingRevision ? (
+                  <RotateCcw className="h-3.5 w-3.5" />
                 ) : (
                   <Send className="h-3.5 w-3.5" />
                 )}
                 {submitting
-                  ? `Submitting ${formMeta.shortLabel}...`
-                  : `Sign & Submit ${formMeta.shortLabel} Form`}
+                  ? isEditingRevision
+                    ? 'Resubmitting...'
+                    : `Submitting ${formMeta.shortLabel}...`
+                  : isEditingRevision
+                    ? `Sign & Resubmit Rev #${(editingRequest?.revision_count ?? 0) + 1}`
+                    : `Sign & Submit ${formMeta.shortLabel}`}
               </button>
             </div>
           </div>

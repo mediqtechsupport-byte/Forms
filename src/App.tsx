@@ -7,6 +7,7 @@ import { ToastProvider } from './contexts/ToastContext';
 import { canAccessRolePortal } from './lib/api';
 import { NewRequestModal } from './components/NewRequestModal';
 import { DigitalFormModal } from './components/DigitalFormModal';
+import { InstallAppBanner } from './components/InstallAppBanner';
 import { AuthPage } from './pages/AuthPage';
 import { AcceptInvitePage } from './pages/AcceptInvitePage';
 import { PortalGatewayPage } from './pages/PortalGatewayPage';
@@ -30,6 +31,8 @@ function WorkspaceApp() {
 
   const [newFormOpen, setNewFormOpen] = useState(false);
   const [newFormDefaultType, setNewFormDefaultType] = useState<RequestType>('leave');
+  const [editingRequest, setEditingRequest] = useState<FormRequest | null>(null);
+  const [defaultParentCaId, setDefaultParentCaId] = useState<string | null>(null);
   const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
 
   const selectedRequest: FormRequest | null = useMemo(
@@ -80,8 +83,18 @@ function WorkspaceApp() {
 
   const activeAuthenticatedProfile = profile && profile.is_active ? profile : null;
 
-  const openNewForm = (type: RequestType = 'leave') => {
+  const openNewForm = (type: RequestType = 'leave', parentCaId?: string | null) => {
+    setEditingRequest(null);
+    setDefaultParentCaId(parentCaId ?? null);
     setNewFormDefaultType(type);
+    setNewFormOpen(true);
+  };
+
+  const openEditRequest = (req: FormRequest) => {
+    setSelectedRequestId(null);
+    setDefaultParentCaId(req.parent_request_id ?? null);
+    setEditingRequest(req);
+    setNewFormDefaultType(req.request_type);
     setNewFormOpen(true);
   };
 
@@ -130,6 +143,7 @@ function WorkspaceApp() {
               myRequests={myRequests}
               announcements={announcements}
               onOpenNewForm={openNewForm}
+              onEditRequest={openEditRequest}
               onInspect={(req) => setSelectedRequestId(req.id)}
             />
           )}
@@ -185,15 +199,29 @@ function WorkspaceApp() {
           <NewRequestModal
             open={newFormOpen}
             formType={newFormDefaultType}
-            onClose={() => setNewFormOpen(false)}
+            editingRequest={editingRequest}
+            defaultParentCaId={defaultParentCaId}
+            onClose={() => {
+              setNewFormOpen(false);
+              setEditingRequest(null);
+              setDefaultParentCaId(null);
+            }}
           />
           <DigitalFormModal
             request={selectedRequest}
             portalContext={portalContext}
             onClose={() => setSelectedRequestId(null)}
+            onEditRequest={openEditRequest}
+            onLiquidateAdvance={(ca) => {
+              setSelectedRequestId(null);
+              openNewForm('liquidation', ca.id);
+            }}
+            onInspectRequest={(req) => setSelectedRequestId(req.id)}
           />
         </>
       )}
+
+      <InstallAppBanner />
     </>
   );
 }

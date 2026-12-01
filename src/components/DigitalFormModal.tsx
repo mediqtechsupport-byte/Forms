@@ -15,6 +15,11 @@ import {
   Loader2,
   Check,
   Lock,
+  RotateCcw,
+  Pencil,
+  Trash2,
+  FileCheck2,
+  ArrowUpRight,
 } from 'lucide-react';
 import type { ReviewAction } from '../lib/api';
 import {
@@ -24,6 +29,7 @@ import {
   formatDateTime,
   formatPHP,
   getBossWaitReason,
+  getCashAdvanceLiquidationState,
   getSubtypeLabel,
   isReadyForBoss,
 } from '../lib/constants';
@@ -42,14 +48,27 @@ interface DigitalFormModalProps {
   request: FormRequest | null;
   portalContext: UserRole;
   onClose: () => void;
+  onEditRequest?: (req: FormRequest) => void;
+  onLiquidateAdvance?: (ca: FormRequest) => void;
+  onInspectRequest?: (req: FormRequest) => void;
 }
 
 export function DigitalFormModal({
   request,
   portalContext,
   onClose,
+  onEditRequest,
+  onLiquidateAdvance,
+  onInspectRequest,
 }: DigitalFormModalProps) {
-  const { activeProfile: profile, getAttachments, getActivityLogs, performReview } = useAppData();
+  const {
+    activeProfile: profile,
+    requests: allRequests,
+    getAttachments,
+    getActivityLogs,
+    performReview,
+    deleteDraft,
+  } = useAppData();
   const { toast } = useToast();
   const [attachments, setAttachments] = useState<(RequestAttachment & { signedUrl?: string })[]>(
     []
@@ -79,10 +98,22 @@ export function DigitalFormModal({
   const meta = REQUEST_TYPE_META[request.request_type];
   const isOwner = profile?.id === request.employee_id;
   const isBossLocked = request.boss_status === 'approved';
+  const isDraft = request.status === 'draft';
+  const isNeedsRevision = request.status === 'needs_revision';
   const readyForBoss = isReadyForBoss(request);
   const bossWaitReason = getBossWaitReason(request);
   const isOpen =
     !isBossLocked && ['pending', 'hr_endorsed', 'accounting_verified'].includes(request.status);
+
+  const caLiquidationState =
+    request.request_type === 'cash_advance'
+      ? getCashAdvanceLiquidationState(request, allRequests)
+      : null;
+
+  const parentCashAdvance =
+    request.request_type === 'liquidation' && request.parent_request_id
+      ? allRequests.find((r) => r.id === request.parent_request_id) ?? null
+      : null;
 
   // Strict sequential routing: HR clears HR forms first, Accounting clears Money forms first, ONLY THEN Boss signs off
   const canHrAct =
@@ -91,15 +122,15 @@ export function DigitalFormModal({
     profile?.role === 'hr' &&
     ['leave', 'overtime', 'official_business', 'other'].includes(request.request_type) &&
     request.hr_status === 'pending' &&
-    !['cancelled', 'rejected'].includes(request.status);
+    !['draft', 'needs_revision', 'cancelled', 'rejected'].includes(request.status);
 
   const canAccountingAct =
     !isBossLocked &&
     portalContext === 'accounting' &&
     profile?.role === 'accounting' &&
-    ['reimbursement', 'cash_advance', 'overtime'].includes(request.request_type) &&
+    ['reimbursement', 'cash_advance', 'liquidation', 'overtime'].includes(request.request_type) &&
     request.accounting_status === 'pending' &&
-    !['cancelled', 'rejected'].includes(request.status);
+    !['draft', 'needs_revision', 'cancelled', 'rejected'].includes(request.status);
 
   const canBossAct =
     !isBossLocked &&
@@ -112,7 +143,7 @@ export function DigitalFormModal({
     portalContext === 'boss' &&
     profile?.role === 'boss' &&
     request.boss_status === 'pending' &&
-    !['cancelled', 'rejected'].includes(request.status) &&
+    !['draft', 'needs_revision', 'cancelled', 'rejected'].includes(request.status) &&
     !readyForBoss;
 
   const handleAction = async (action: ReviewAction) => {
@@ -124,11 +155,19 @@ export function DigitalFormModal({
       );
       return;
     }
-    if (
-      (action === 'hr_reject' || action === 'boss_reject' || action === 'accounting_reject') &&
-      !remarks.trim()
-    ) {
-      toast('Remarks required', 'Please provide a brief reason when rejecting a form.', 'error');
+    const isReject =
+      action === 'hr_reject' || action === 'boss_reject' || action === 'accounting_reject';
+    const isReturn =
+      action === 'hr_return' || action === 'boss_return' || action === 'accounting_return';
+
+    if ((isReject || isReturn) && !remarks.trim()) {
+      toast(
+        'Remarks required',
+        isReturn
+          ? 'Please specify what the employee needs to fix or attach when returning for revision.'
+          : 'Please provide a brief reason when rejecting a form.',
+        'error'
+      );
       return;
     }
 
@@ -143,18 +182,22 @@ export function DigitalFormModal({
       toast(
         action === 'boss_approve'
           ? 'Approved & Locked in History'
-          : action === 'hr_endorse'
-            ? 'Approved by HR & Sent to Boss'
-            : action === 'accounting_verify' || action === 'accounting_pay'
-              ? 'Approved by Accounting & Sent to Boss'
-              : 'Digital form updated',
+          : isReturn
+            ? 'Returned to Employee for Revision'
+            : action === 'hr_endorse'
+              ? 'Approved by HR & Sent to Boss'
+              : action === 'accounting_verify' || action === 'accounting_pay'
+                ? 'Approved by Accounting & Sent to Boss'
+                : 'Digital form updated',
         action === 'boss_approve'
           ? `${request.reference_no} is now permanently archived in History and read-only for everyone.`
-          : action === 'hr_endorse'
-            ? `${request.reference_no} has been forwarded to the Boss Executive for final sign-off.`
-            : action === 'accounting_verify' || action === 'accounting_pay'
-              ? `${request.reference_no} has been verified and forwarded to the Boss Executive for final sign-off.`
-              : `${request.reference_no} status and digital signature stamp have been recorded.`
+          : isReturn
+            ? `${request.reference_no} was sent back with your remarks. The employee can edit & resubmit under the same Ref #.`
+            : action === 'hr_endorse'
+              ? `${request.reference_no} has been forwarded to the Boss Executive for final sign-off.`
+              : action === 'accounting_verify' || action === 'accounting_pay'
+                ? `${request.reference_no} has been verified and forwarded to the Boss Executive for final sign-off.`
+                : `${request.reference_no} status and digital signature stamp have been recorded.`
       );
       onClose();
     } catch (err) {
@@ -168,21 +211,37 @@ export function DigitalFormModal({
     }
   };
 
+  const handleDeleteDraft = async () => {
+    try {
+      await deleteDraft(request.id);
+      toast('Draft deleted', `${request.reference_no} was removed.`, 'info');
+      onClose();
+    } catch (err) {
+      toast('Delete failed', err instanceof Error ? err.message : 'Unable to delete draft.', 'error');
+    }
+  };
+
   const stampColor =
     request.status === 'approved' || request.status === 'paid'
       ? 'border-emerald-600 text-emerald-700 bg-emerald-50/80'
       : request.status === 'rejected'
         ? 'border-rose-600 text-rose-700 bg-rose-50/80'
-        : request.status === 'cancelled'
-          ? 'border-slate-400 text-slate-500 bg-slate-50'
-          : 'border-amber-500 text-amber-800 bg-amber-50/80';
+        : request.status === 'needs_revision'
+          ? 'border-orange-500 text-orange-800 bg-orange-50/90'
+          : request.status === 'draft' || request.status === 'cancelled'
+            ? 'border-slate-400 text-slate-600 bg-slate-50'
+            : 'border-amber-500 text-amber-800 bg-amber-50/80';
 
   // Sequential Visual Workflow Pipeline Steps: Submitted -> HR / Accounting First -> Boss Final Sign-Off
   const pipelineSteps = [
     {
-      label: 'Submitted',
-      state: 'done' as const,
-      sub: formatDate(request.created_at),
+      label: isDraft ? 'Saved Draft' : 'Submitted',
+      state: isDraft ? ('pending' as const) : ('done' as const),
+      sub: isDraft
+        ? 'Not submitted yet'
+        : (request.revision_count ?? 0) > 0
+          ? `Rev #${request.revision_count} · ${formatDate(request.updated_at)}`
+          : formatDate(request.created_at),
     },
     ...(request.hr_status !== 'not_required'
       ? [
@@ -193,13 +252,17 @@ export function DigitalFormModal({
                 ? ('done' as const)
                 : request.hr_status === 'rejected'
                   ? ('rejected' as const)
-                  : ('pending' as const),
+                  : request.hr_status === 'revision_requested'
+                    ? ('revision' as const)
+                    : ('pending' as const),
             sub:
               request.hr_status === 'pending'
                 ? 'Step 1 · Awaiting HR'
                 : request.hr_status === 'endorsed'
                   ? 'Approved · Sent to Boss'
-                  : request.hr_status,
+                  : request.hr_status === 'revision_requested'
+                    ? 'Returned for Revision'
+                    : request.hr_status,
           },
         ]
       : []),
@@ -212,13 +275,17 @@ export function DigitalFormModal({
                 ? ('done' as const)
                 : request.accounting_status === 'rejected'
                   ? ('rejected' as const)
-                  : ('pending' as const),
+                  : request.accounting_status === 'revision_requested'
+                    ? ('revision' as const)
+                    : ('pending' as const),
             sub:
               request.accounting_status === 'pending'
                 ? 'Step 1 · Awaiting Finance'
                 : request.accounting_status === 'verified' || request.accounting_status === 'paid'
                   ? 'Approved · Sent to Boss'
-                  : request.accounting_status,
+                  : request.accounting_status === 'revision_requested'
+                    ? 'Returned for Revision'
+                    : request.accounting_status,
           },
         ]
       : []),
@@ -229,15 +296,19 @@ export function DigitalFormModal({
           ? ('done' as const)
           : request.boss_status === 'rejected'
             ? ('rejected' as const)
-            : ('pending' as const),
+            : request.boss_status === 'revision_requested'
+              ? ('revision' as const)
+              : ('pending' as const),
       sub:
         request.boss_status === 'approved'
           ? 'Locked in History'
-          : request.boss_status === 'pending'
-            ? readyForBoss
-              ? 'Ready for Boss'
-              : bossWaitReason ?? 'Waiting Step 1'
-            : request.boss_status,
+          : request.boss_status === 'revision_requested'
+            ? 'Returned for Revision'
+            : request.boss_status === 'pending'
+              ? readyForBoss
+                ? 'Ready for Boss'
+                : bossWaitReason ?? 'Waiting Step 1'
+              : request.boss_status,
     },
   ];
 
@@ -255,6 +326,12 @@ export function DigitalFormModal({
             </span>
             <RequestTypeBadge type={request.request_type} />
             <StatusBadge status={request.status} />
+            {(request.revision_count ?? 0) > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-2.5 py-0.5 text-[11px] font-bold text-orange-800">
+                <RotateCcw className="h-3 w-3" />
+                Rev #{request.revision_count}
+              </span>
+            )}
             {isBossLocked && (
               <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-b from-[#163362] to-[#071329] px-2.5 py-0.5 text-[11px] font-bold text-[#f7f2e8]">
                 <Lock className="h-3 w-3" />
@@ -334,13 +411,17 @@ export function DigitalFormModal({
                           ? 'bg-gradient-to-b from-[#163362] to-[#071329] text-[#f7f2e8] shadow-xs'
                           : step.state === 'rejected'
                             ? 'bg-rose-600 text-white'
-                            : 'border border-[#d5c6ac] bg-[#fdfbf7] text-[#8a6823]'
+                            : step.state === 'revision'
+                              ? 'bg-orange-500 text-white'
+                              : 'border border-[#d5c6ac] bg-[#fdfbf7] text-[#8a6823]'
                       }`}
                     >
                       {step.state === 'done' ? (
                         <Check className="h-3.5 w-3.5" />
                       ) : step.state === 'rejected' ? (
                         <X className="h-3.5 w-3.5" />
+                      ) : step.state === 'revision' ? (
+                        <RotateCcw className="h-3.5 w-3.5" />
                       ) : (
                         index + 1
                       )}
@@ -811,6 +892,161 @@ export function DigitalFormModal({
               )}
             </div>
 
+            {/* Cash Advance Liquidation (MQ-FIN-03) Executive Settlement Card */}
+            {request.request_type === 'liquidation' && (
+              <div className="overflow-hidden rounded-2xl border border-teal-200 bg-gradient-to-br from-teal-50/80 via-white to-[#f4efe6]/70 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="grid h-8 w-8 place-items-center rounded-xl bg-teal-700 text-white">
+                      <FileCheck2 className="h-4 w-4" />
+                    </span>
+                    <div>
+                      <p className="text-[11px] font-bold tracking-wider text-teal-800 uppercase">
+                        Cash Advance Liquidation Settlement (MQ-FIN-03)
+                      </p>
+                      <p className="text-xs text-slate-600">
+                        {request.metadata?.parent_ca_reference
+                          ? `Linked Advance: ${request.metadata.parent_ca_reference}`
+                          : 'Manual Cash Advance Settlement'}
+                        {request.metadata?.parent_ca_title
+                          ? ` — ${request.metadata.parent_ca_title}`
+                          : ''}
+                      </p>
+                    </div>
+                  </div>
+                  {parentCashAdvance && onInspectRequest && (
+                    <button
+                      type="button"
+                      onClick={() => onInspectRequest(parentCashAdvance)}
+                      className="no-print inline-flex cursor-pointer items-center gap-1 rounded-full border border-teal-300 bg-white px-3 py-1 text-xs font-bold text-teal-800 transition hover:bg-teal-50"
+                    >
+                      Open {parentCashAdvance.reference_no}
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                  <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5">
+                    <p className="text-[10px] font-bold tracking-wider text-slate-500 uppercase">
+                      Cash Advanced
+                    </p>
+                    <p className="mt-0.5 text-base font-extrabold text-slate-900">
+                      {formatPHP(request.metadata?.cash_advanced_amount ?? 0)}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5">
+                    <p className="text-[10px] font-bold tracking-wider text-slate-500 uppercase">
+                      Total Liquidated Receipts
+                    </p>
+                    <p className="mt-0.5 text-base font-extrabold text-[#163362]">
+                      {formatPHP(request.metadata?.total_liquidated_amount ?? request.amount ?? 0)}
+                    </p>
+                  </div>
+                  <div
+                    className={`rounded-xl border px-3.5 py-2.5 ${
+                      request.metadata?.settlement_direction === 'refund_to_company'
+                        ? 'border-amber-300 bg-amber-50 text-amber-950'
+                        : request.metadata?.settlement_direction === 'reimburse_employee'
+                          ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
+                          : 'border-teal-300 bg-teal-50 text-teal-950'
+                    }`}
+                  >
+                    <p className="text-[10px] font-bold tracking-wider uppercase opacity-80">
+                      {request.metadata?.settlement_direction === 'refund_to_company'
+                        ? 'Refund Due to Company'
+                        : request.metadata?.settlement_direction === 'reimburse_employee'
+                          ? 'Excess Payable to Employee'
+                          : 'Exact Match'}
+                    </p>
+                    <p className="mt-0.5 text-base font-extrabold">
+                      {formatPHP(request.metadata?.net_settlement_amount ?? 0)}
+                    </p>
+                  </div>
+                </div>
+
+                {(request.metadata?.refund_method || request.metadata?.refund_reference) && (
+                  <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-700">
+                    {request.metadata.refund_method && (
+                      <span>
+                        <strong>Refund Method:</strong> {request.metadata.refund_method}
+                      </span>
+                    )}
+                    {request.metadata.refund_reference && (
+                      <span>
+                        <strong>Transfer / Deposit Ref #:</strong>{' '}
+                        <span className="font-mono font-semibold">
+                          {request.metadata.refund_reference}
+                        </span>
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Cash Advance (MQ-FIN-02) Live Liquidation Status Banner */}
+            {request.request_type === 'cash_advance' && caLiquidationState && !isDraft && (
+              <div
+                className={`no-print flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3.5 text-xs ${
+                  caLiquidationState.status === 'liquidated'
+                    ? 'border-teal-200 bg-teal-50 text-teal-950'
+                    : caLiquidationState.status === 'overdue'
+                      ? 'border-rose-200 bg-rose-50 text-rose-950'
+                      : caLiquidationState.status === 'in_progress'
+                        ? 'border-sky-200 bg-sky-50 text-sky-950'
+                        : 'border-amber-200 bg-amber-50 text-amber-950'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <FileCheck2 className="h-4.5 w-4.5 shrink-0" />
+                  <div>
+                    <p className="font-bold tracking-wide uppercase">
+                      {caLiquidationState.status === 'liquidated'
+                        ? `Liquidated · ${caLiquidationState.liquidation?.reference_no}`
+                        : caLiquidationState.status === 'overdue'
+                          ? `Liquidation Overdue by ${caLiquidationState.daysOverdue} day${caLiquidationState.daysOverdue === 1 ? '' : 's'}`
+                          : caLiquidationState.status === 'in_progress'
+                            ? `Liquidation In Review · ${caLiquidationState.liquidation?.reference_no}`
+                            : 'Awaiting Cash Advance Liquidation (MQ-FIN-03)'}
+                    </p>
+                    <p className="mt-0.5 text-[11px] opacity-85">
+                      {caLiquidationState.status === 'liquidated'
+                        ? 'This advance has been reconciled with BIR receipts and approved.'
+                        : caLiquidationState.dueDate
+                          ? `Target liquidation deadline: ${formatDate(caLiquidationState.dueDate)}`
+                          : 'Attach BIR official receipts once your trip or activity is completed.'}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  {caLiquidationState.liquidation && onInspectRequest && (
+                    <button
+                      type="button"
+                      onClick={() => onInspectRequest(caLiquidationState.liquidation!)}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#163362] px-3.5 py-1.5 text-xs font-bold text-[#f7f2e8] transition hover:brightness-110"
+                    >
+                      Open {caLiquidationState.liquidation.reference_no}
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                  {isOwner &&
+                    !caLiquidationState.liquidation &&
+                    !['cancelled', 'rejected'].includes(request.status) &&
+                    onLiquidateAdvance && (
+                      <button
+                        type="button"
+                        onClick={() => onLiquidateAdvance(request)}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-b from-[#163362] to-[#071329] px-4 py-1.5 text-xs font-bold text-[#f7f2e8] shadow-xs transition hover:brightness-110"
+                      >
+                        <FileCheck2 className="h-3.5 w-3.5" />
+                        File Liquidation (MQ-FIN-03)
+                      </button>
+                    )}
+                </div>
+              </div>
+            )}
+
             {/* BIR Itemized Expense Breakdown Table */}
             {Array.isArray(request.metadata?.line_items) &&
               request.metadata.line_items.length > 0 && (
@@ -939,7 +1175,8 @@ export function DigitalFormModal({
                       </span>
                     )}
                   </div>
-                  <table className="w-full text-left text-xs sm:text-sm">
+                  <div className="overflow-x-auto">
+                  <table className="w-full min-w-[420px] text-left text-xs sm:text-sm">
                     <thead className="border-y border-slate-200 bg-white text-xs text-slate-500">
                       <tr>
                         <th className="px-4 py-2 font-semibold">Category</th>
@@ -971,6 +1208,7 @@ export function DigitalFormModal({
                       </tr>
                     </tfoot>
                   </table>
+                  </div>
                 </div>
               )}
 
@@ -1169,8 +1407,80 @@ export function DigitalFormModal({
             </div>
           </div>
 
-          {/* Permanently Locked in History Banner (Once Approved by Boss) */}
-          {isBossLocked ? (
+          {/* Employee Draft or Needs Revision Action Banner */}
+          {!isBossLocked && isOwner && (isNeedsRevision || isDraft) ? (
+            <div
+              className={`no-print mt-6 flex flex-wrap items-center justify-between gap-4 rounded-[20px] border p-4 sm:p-5 ${
+                isNeedsRevision
+                  ? 'border-orange-300 bg-orange-50/90 text-orange-950'
+                  : 'border-[#dfd5c5] bg-[#f4efe6] text-[#0d1c36]'
+              }`}
+            >
+              <div className="flex min-w-0 flex-1 items-start gap-3">
+                <span
+                  className={`mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-full ${
+                    isNeedsRevision
+                      ? 'bg-orange-500 text-white'
+                      : 'bg-[#163362] text-[#f7f2e8]'
+                  }`}
+                >
+                  {isNeedsRevision ? (
+                    <RotateCcw className="h-5 w-5" />
+                  ) : (
+                    <Pencil className="h-4.5 w-4.5" />
+                  )}
+                </span>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold tracking-[0.06em] uppercase">
+                    {isNeedsRevision
+                      ? 'Returned for Revision — Action Needed'
+                      : 'Saved Draft — Private Until Submitted'}
+                  </p>
+                  <p className="mt-1 text-sm font-semibold">
+                    {isNeedsRevision
+                      ? `“${
+                          request.boss_remarks ||
+                          request.accounting_remarks ||
+                          request.hr_remarks ||
+                          'Please review the remarks, update the form, and resubmit.'
+                        }”`
+                      : 'Add receipts or update fields whenever you are ready, then sign and submit.'}
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {isDraft && (
+                  <button
+                    type="button"
+                    onClick={handleDeleteDraft}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-rose-200 bg-white px-4 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Delete Draft
+                  </button>
+                )}
+                {onEditRequest && (
+                  <button
+                    type="button"
+                    onClick={() => onEditRequest(request)}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-b from-[#163362] to-[#071329] px-5 py-2.5 text-xs font-bold text-[#f7f2e8] shadow-sm transition hover:brightness-110"
+                  >
+                    {isNeedsRevision ? (
+                      <>
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        Edit &amp; Resubmit (Same Ref #)
+                      </>
+                    ) : (
+                      <>
+                        <Pencil className="h-3.5 w-3.5" />
+                        Continue Editing Draft
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : isBossLocked ? (
             <div className="no-print mt-6 flex items-start gap-3.5 rounded-[20px] border border-[#163362]/25 bg-gradient-to-br from-[#163362] via-[#0f2344] to-[#071329] p-4 text-[#f5efe4] shadow-[0_12px_28px_rgba(7,19,41,0.2)] sm:p-5">
               <span className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#f5efe4]/15 text-[#e6d8bf]">
                 <Lock className="h-5 w-5" />
@@ -1223,7 +1533,7 @@ export function DigitalFormModal({
                 <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className={canAccountingAct ? '' : 'sm:col-span-2'}>
                     <label className="mb-1.5 block text-xs font-semibold text-[#5c5951]">
-                      Remarks / Notes (required when rejecting)
+                      Remarks / Revision Instructions (required when returning or rejecting)
                     </label>
                     <input
                       type="text"
@@ -1269,6 +1579,19 @@ export function DigitalFormModal({
                     <button
                       type="button"
                       disabled={submitting !== null}
+                      onClick={() => handleAction('boss_return')}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-orange-300 bg-orange-50 px-4 py-2.5 text-xs font-bold text-orange-800 transition hover:bg-orange-100 disabled:opacity-60"
+                    >
+                      {submitting === 'boss_return' ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <RotateCcw className="h-4 w-4" />
+                      )}
+                      Return for Revision
+                    </button>
+                    <button
+                      type="button"
+                      disabled={submitting !== null}
                       onClick={() => handleAction('boss_reject')}
                       className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-700 transition hover:bg-rose-100 disabled:opacity-60"
                     >
@@ -1296,6 +1619,19 @@ export function DigitalFormModal({
                         <BadgeCheck className="h-4 w-4" />
                       )}
                       Approve &amp; Send to Boss
+                    </button>
+                    <button
+                      type="button"
+                      disabled={submitting !== null}
+                      onClick={() => handleAction('hr_return')}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-orange-300 bg-orange-50 px-4 py-2.5 text-xs font-bold text-orange-800 transition hover:bg-orange-100 disabled:opacity-60"
+                    >
+                      {submitting === 'hr_return' ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <RotateCcw className="h-4 w-4" />
+                      )}
+                      Return for Revision
                     </button>
                     <button
                       type="button"
@@ -1336,6 +1672,19 @@ export function DigitalFormModal({
                         <Banknote className="h-4 w-4" />
                       )}
                       Mark Paid &amp; Send to Boss
+                    </button>
+                    <button
+                      type="button"
+                      disabled={submitting !== null}
+                      onClick={() => handleAction('accounting_return')}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-orange-300 bg-orange-50 px-4 py-2.5 text-xs font-bold text-orange-800 transition hover:bg-orange-100 disabled:opacity-60"
+                    >
+                      {submitting === 'accounting_return' ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <RotateCcw className="h-4 w-4" />
+                      )}
+                      Return for Revision
                     </button>
                     <button
                       type="button"

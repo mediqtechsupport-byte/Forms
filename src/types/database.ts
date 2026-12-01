@@ -6,10 +6,13 @@ export type RequestType =
   | 'reimbursement'
   | 'official_business'
   | 'cash_advance'
+  | 'liquidation'
   | 'other';
 
 export type RequestStatus =
+  | 'draft'
   | 'pending'
+  | 'needs_revision'
   | 'hr_endorsed'
   | 'accounting_verified'
   | 'approved'
@@ -17,9 +20,9 @@ export type RequestStatus =
   | 'rejected'
   | 'cancelled';
 
-export type HrStatus = 'not_required' | 'pending' | 'endorsed' | 'approved' | 'rejected';
-export type BossStatus = 'not_required' | 'pending' | 'approved' | 'rejected';
-export type AccountingStatus = 'not_required' | 'pending' | 'verified' | 'paid' | 'rejected';
+export type HrStatus = 'not_required' | 'pending' | 'endorsed' | 'approved' | 'rejected' | 'revision_requested';
+export type BossStatus = 'not_required' | 'pending' | 'approved' | 'rejected' | 'revision_requested';
+export type AccountingStatus = 'not_required' | 'pending' | 'verified' | 'paid' | 'rejected' | 'revision_requested';
 export type PaymentMethod = 'bank_transfer' | 'gcash' | 'check' | 'cash' | 'payroll';
 
 export interface Profile {
@@ -120,6 +123,16 @@ export interface RequestMetadata {
   budget_items?: CashAdvanceBudgetItem[];
   liquidation_undertaking_accepted?: boolean;
 
+  // Cash Advance Liquidation fields (MQ-FIN-03)
+  parent_ca_reference?: string;
+  parent_ca_title?: string;
+  cash_advanced_amount?: number;
+  total_liquidated_amount?: number;
+  net_settlement_amount?: number;
+  settlement_direction?: 'refund_to_company' | 'reimburse_employee' | 'exact_match';
+  refund_method?: string;
+  refund_reference?: string;
+
   // Dynamic Other HR / Admin Request fields
   undertime_departure_time?: string;
   undertime_regular_end?: string;
@@ -143,6 +156,8 @@ export interface FormRequest {
   id: string;
   reference_no: string;
   employee_id: string;
+  parent_request_id?: string | null;
+  revision_count?: number;
   request_type: RequestType;
   subtype: string | null;
   title: string;
@@ -300,5 +315,32 @@ export interface StaffInvitation {
   accepted_user_id: string | null;
   accepted_at: string | null;
   expires_at: string;
+  created_at: string;
+}
+
+export type NotificationType =
+  | 'form_submitted'
+  | 'form_resubmitted'
+  | 'stage1_cleared'
+  | 'boss_ready'
+  | 'approved'
+  | 'paid'
+  | 'rejected'
+  | 'revision_requested'
+  | 'memo_published'
+  | 'overdue_ca';
+
+export interface NotificationItem {
+  id: string;
+  user_id: string;
+  actor_id: string | null;
+  actor_name: string | null;
+  request_id: string | null;
+  announcement_id: number | null;
+  type: NotificationType | string;
+  title: string;
+  message: string;
+  is_read: boolean;
+  read_at: string | null;
   created_at: string;
 }

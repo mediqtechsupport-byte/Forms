@@ -61,6 +61,14 @@ const FORM_ACCENTS: Record<
     tagBg: 'bg-amber-50 text-amber-800 border-amber-200/80',
     routePills: ['Accounting', 'Boss'],
   },
+  liquidation: {
+    glowRgb: '13, 148, 136',
+    iconWrap:
+      'bg-teal-500/12 text-teal-700 ring-1 ring-teal-500/25 group-hover:bg-teal-600 group-hover:text-white',
+    borderHover: 'hover:border-teal-300/90',
+    tagBg: 'bg-teal-50 text-teal-800 border-teal-200/80',
+    routePills: ['Accounting', 'Boss'],
+  },
   other: {
     glowRgb: '71, 85, 105',
     iconWrap:
@@ -77,6 +85,7 @@ const FORM_ORDER: RequestType[] = [
   'reimbursement',
   'official_business',
   'cash_advance',
+  'liquidation',
   'other',
 ];
 

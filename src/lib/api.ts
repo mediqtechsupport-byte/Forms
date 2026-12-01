@@ -1,10 +1,12 @@
 import { supabase } from './supabase';
+import { compressReceiptImage } from './imageCompression';
 import type {
   Announcement,
   FormRequest,
   HistoryExportArchive,
   HistoryExportSnapshotRow,
   LeaveBalance,
+  NotificationItem,
   PaymentMethod,
   Profile,
   RequestActivityLog,
@@ -231,6 +233,8 @@ export interface CreateFormRequestInput {
   title: string;
   description: string;
   priority: 'normal' | 'urgent';
+  status?: 'draft' | 'pending';
+  parent_request_id?: string | null;
   start_date?: string | null;
   end_date?: string | null;
   start_time?: string | null;
@@ -271,6 +275,8 @@ export async function createFormRequestWithFiles(
     .insert({
       reference_no: '',
       employee_id: input.employee_id,
+      parent_request_id: input.parent_request_id || null,
+      status: input.status === 'draft' ? 'draft' : 'pending',
       request_type: input.request_type,
       subtype: input.subtype,
       title: input.title,
@@ -298,8 +304,9 @@ export async function createFormRequestWithFiles(
 
   const request = created as unknown as FormRequest;
 
-  // Upload any attached receipts / supporting documents to private bucket
-  for (const file of files) {
+  // Upload any attached receipts / supporting documents to private bucket (with safety-net mobile photo compression)
+  for (const rawFile of files) {
+    const { file } = await compressReceiptImage(rawFile);
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
     const storagePath = `${input.employee_id}/${request.id}/${Date.now()}-${safeName}`;
     const mimeType = resolveAllowedMimeType(file);
@@ -331,16 +338,143 @@ export async function createFormRequestWithFiles(
   return request;
 }
 
+export async function updateFormRequestWithFiles(
+  requestId: string,
+  input: CreateFormRequestInput,
+  newFiles: File[],
+  removedAttachments: { id: string; file_path: string }[] = []
+): Promise<FormRequest> {
+  const { data: updated, error } = await supabase
+    .from('form_requests')
+    .update({
+      parent_request_id: input.parent_request_id || null,
+      status: input.status === 'draft' ? 'draft' : 'pending',
+      subtype: input.subtype,
+      title: input.title,
+      description: input.description,
+      priority: input.priority,
+      start_date: input.start_date || null,
+      end_date: input.end_date || null,
+      start_time: input.start_time || null,
+      end_time: input.end_time || null,
+      total_days: input.total_days ?? null,
+      total_hours: input.total_hours ?? null,
+      destination: input.destination || null,
+      client_or_hospital: input.client_or_hospital || null,
+      amount: input.amount ?? null,
+      expense_date: input.expense_date || null,
+      merchant_name: input.merchant_name || null,
+      receipt_or_number: input.receipt_or_number || null,
+      payment_method: input.payment_method || null,
+      metadata: input.metadata ?? {},
+    })
+    .eq('id', requestId)
+    .select(REQUEST_SELECT)
+    .single();
+
+  if (error) throw error;
+  const request = updated as unknown as FormRequest;
+
+  if (removedAttachments.length > 0) {
+    const ids = removedAttachments.map((a) => a.id);
+    const paths = removedAttachments.map((a) => a.file_path).filter(Boolean);
+    await supabase.from('request_attachments').delete().in('id', ids);
+    if (paths.length > 0) {
+      await supabase.storage.from('request-attachments').remove(paths);
+    }
+  }
+
+  for (const rawFile of newFiles) {
+    const { file } = await compressReceiptImage(rawFile);
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const storagePath = `${input.employee_id}/${request.id}/${Date.now()}-${safeName}`;
+    const mimeType = resolveAllowedMimeType(file);
+
+    const { error: uploadError } = await supabase.storage
+      .from('request-attachments')
+      .upload(storagePath, file, {
+        cacheControl: '3600',
+        upsert: true,
+        contentType: mimeType,
+      });
+
+    if (uploadError) {
+      throw new Error(`Form updated (${request.reference_no}), but attachment "${file.name}" failed: ${uploadError.message}`);
+    }
+
+    const { error: metaError } = await supabase.from('request_attachments').insert({
+      request_id: request.id,
+      uploaded_by: input.employee_id,
+      file_name: file.name,
+      file_path: storagePath,
+      mime_type: mimeType,
+      file_size: file.size,
+    });
+
+    if (metaError) throw metaError;
+  }
+
+  return request;
+}
+
+export async function deleteDraftRequest(requestId: string): Promise<void> {
+  const { data: atts } = await supabase
+    .from('request_attachments')
+    .select('file_path')
+    .eq('request_id', requestId);
+  const paths = (atts ?? []).map((a) => a.file_path).filter(Boolean);
+  if (paths.length > 0) {
+    await supabase.storage.from('request-attachments').remove(paths);
+  }
+  const { error } = await supabase
+    .from('form_requests')
+    .delete()
+    .eq('id', requestId)
+    .eq('status', 'draft');
+  if (error) throw error;
+}
+
+export async function fetchNotifications(userId: string): Promise<NotificationItem[]> {
+  const { data, error } = await supabase
+    .from('notifications')
+    .select('*')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(40);
+  if (error) throw error;
+  return (data ?? []) as NotificationItem[];
+}
+
+export async function markNotificationRead(id: string): Promise<void> {
+  const { error } = await supabase
+    .from('notifications')
+    .update({ is_read: true, read_at: new Date().toISOString() })
+    .eq('id', id);
+  if (error) throw error;
+}
+
+export async function markAllNotificationsRead(userId: string): Promise<void> {
+  const { error } = await supabase
+    .from('notifications')
+    .update({ is_read: true, read_at: new Date().toISOString() })
+    .eq('user_id', userId)
+    .eq('is_read', false);
+  if (error) throw error;
+}
+
 export type ReviewAction =
   | 'cancel'
   | 'hr_endorse'
   | 'hr_approve'
   | 'hr_reject'
+  | 'hr_return'
   | 'boss_approve'
   | 'boss_reject'
+  | 'boss_return'
   | 'accounting_verify'
   | 'accounting_pay'
-  | 'accounting_reject';
+  | 'accounting_reject'
+  | 'accounting_return';
 
 export async function reviewFormRequest(params: {
   requestId: string;
@@ -653,7 +787,13 @@ export async function declineStaffInvite(token: string): Promise<void> {
   }
 }
 
-export type FormNotificationEvent = 'submitted' | 'stage1_approved' | 'boss_approved' | 'rejected';
+export type FormNotificationEvent =
+  | 'submitted'
+  | 'resubmitted'
+  | 'stage1_approved'
+  | 'boss_approved'
+  | 'revision_requested'
+  | 'rejected';
 
 export async function notifyFormEvent(
   requestId: string,

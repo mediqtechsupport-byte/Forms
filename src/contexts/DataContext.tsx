@@ -6,14 +6,19 @@ import {
   createAnnouncement as apiCreateAnnouncement,
   createFormRequestWithFiles as apiCreateFormRequest,
   deleteAnnouncement as apiDeleteAnnouncement,
+  deleteDraftRequest as apiDeleteDraftRequest,
   fetchAllLeaveBalances,
   fetchAllProfiles,
   fetchAnnouncements,
   fetchFormRequests,
+  fetchNotifications,
   fetchRequestActivityLogs,
   fetchRequestAttachments,
+  markAllNotificationsRead as apiMarkAllNotificationsRead,
+  markNotificationRead as apiMarkNotificationRead,
   notifyFormEvent,
   reviewFormRequest as apiReviewFormRequest,
+  updateFormRequestWithFiles as apiUpdateFormRequest,
   updateProfile as apiUpdateProfile,
   upsertLeaveBalance as apiUpsertLeaveBalance,
   type CreateFormRequestInput,
@@ -23,6 +28,7 @@ import type {
   Announcement,
   FormRequest,
   LeaveBalance,
+  NotificationItem,
   Profile,
   RequestActivityLog,
   RequestAttachment,
@@ -37,9 +43,21 @@ interface DataContextValue {
   profiles: Profile[];
   leaveBalances: LeaveBalance[];
   announcements: Announcement[];
+  notifications: NotificationItem[];
+  unreadNotificationCount: number;
   loading: boolean;
   refreshAll: () => Promise<void>;
   submitForm: (input: CreateFormRequestInput, files: File[]) => Promise<FormRequest>;
+  updateForm: (
+    requestId: string,
+    input: CreateFormRequestInput,
+    newFiles: File[],
+    removedAttachments?: { id: string; file_path: string }[],
+    previousStatus?: FormRequest['status']
+  ) => Promise<FormRequest>;
+  deleteDraft: (requestId: string) => Promise<void>;
+  markNotificationRead: (notificationId: string) => Promise<void>;
+  markAllNotificationsRead: () => Promise<void>;
   performReview: (params: {
     requestId: string;
     action: ReviewAction;
@@ -96,6 +114,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [leaveBalances, setLeaveBalances] = useState<LeaveBalance[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState(false);
 
   const userId = user?.id ?? null;
@@ -108,16 +127,19 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       setProfiles([]);
       setLeaveBalances([]);
       setAnnouncements([]);
+      setNotifications([]);
       return;
     }
     setLoading(true);
     try {
-      const [reqs, memos] = await Promise.all([
+      const [reqs, memos, notifs] = await Promise.all([
         fetchFormRequests({ scope: isAdmin ? 'all' : 'mine', userId }),
         fetchAnnouncements(),
+        fetchNotifications(userId).catch(() => [] as NotificationItem[]),
       ]);
       setRequests(reqs);
       setAnnouncements(memos);
+      setNotifications(notifs);
 
       if (isAdmin) {
         const [allProfs, allBals] = await Promise.all([
@@ -159,12 +181,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           loadLiveData();
           refreshProfile();
           if (payload.eventType === 'INSERT' && isAdmin) {
-            const rec = payload.new as { reference_no?: string; title?: string };
-            toast(
-              `New Digital Form Received (${rec.reference_no ?? 'New'})`,
-              rec.title ?? 'An employee just submitted a digital form.',
-              'info'
-            );
+            const rec = payload.new as { reference_no?: string; title?: string; status?: string };
+            if (rec.status !== 'draft') {
+              toast(
+                `New Digital Form Received (${rec.reference_no ?? 'New'})`,
+                rec.title ?? 'An employee just submitted a digital form.',
+                'info'
+              );
+            }
           }
         }
       )
@@ -172,6 +196,25 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         'postgres_changes',
         { event: '*', schema: 'public', table: 'announcements' },
         () => loadLiveData()
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'notifications',
+          filter: `user_id=eq.${userId}`,
+        },
+        (payload) => {
+          if (payload.eventType === 'INSERT') {
+            const item = payload.new as NotificationItem;
+            setNotifications((prev) => [item, ...prev.filter((n) => n.id !== item.id)].slice(0, 40));
+          } else {
+            fetchNotifications(userId)
+              .then((rows) => setNotifications(rows))
+              .catch(() => {});
+          }
+        }
       )
       .subscribe();
 
@@ -186,8 +229,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     setProfiles([]);
     setLeaveBalances([]);
     setAnnouncements([]);
+    setNotifications([]);
     toast('Signed out', 'You have been logged out securely.', 'info');
   }, [signOut, toast]);
+
+  const unreadNotificationCount = useMemo(
+    () => notifications.filter((n) => !n.is_read).length,
+    [notifications]
+  );
 
   const myRequests = useMemo(() => {
     if (!profile) return [];
@@ -201,15 +250,59 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const submitForm = useCallback(
     async (input: CreateFormRequestInput, files: File[]): Promise<FormRequest> => {
       const created = await apiCreateFormRequest(input, files);
-      // Fire-and-forget live Google email notification to all active Bosses (+ Stage 1 HR/Accounting)
-      void notifyFormEvent(created.id, 'submitted').catch((err) => {
-        console.warn('Form submission email notification warning:', err);
-      });
+      // Only send email notifications when actually submitted (never for private Drafts)
+      if (created.status !== 'draft') {
+        void notifyFormEvent(created.id, 'submitted').catch((err) => {
+          console.warn('Form submission email notification warning:', err);
+        });
+      }
       await refreshAll();
       return created;
     },
     [refreshAll]
   );
+
+  const updateForm = useCallback(
+    async (
+      requestId: string,
+      input: CreateFormRequestInput,
+      newFiles: File[],
+      removedAttachments: { id: string; file_path: string }[] = [],
+      previousStatus?: FormRequest['status']
+    ): Promise<FormRequest> => {
+      const updated = await apiUpdateFormRequest(requestId, input, newFiles, removedAttachments);
+      if (updated.status === 'pending') {
+        const eventType = previousStatus === 'needs_revision' ? 'resubmitted' : 'submitted';
+        void notifyFormEvent(updated.id, eventType).catch((err) => {
+          console.warn('Form update/resubmit email notification warning:', err);
+        });
+      }
+      await refreshAll();
+      return updated;
+    },
+    [refreshAll]
+  );
+
+  const deleteDraft = useCallback(
+    async (requestId: string) => {
+      await apiDeleteDraftRequest(requestId);
+      await refreshAll();
+    },
+    [refreshAll]
+  );
+
+  const markNotificationRead = useCallback(async (notificationId: string) => {
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === notificationId ? { ...n, is_read: true, read_at: new Date().toISOString() } : n))
+    );
+    await apiMarkNotificationRead(notificationId).catch(() => {});
+  }, []);
+
+  const markAllNotificationsRead = useCallback(async () => {
+    if (!userId) return;
+    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true, read_at: n.read_at ?? new Date().toISOString() })));
+    await apiMarkAllNotificationsRead(userId).catch(() => {});
+  }, [userId]);
 
   const performReview = useCallback(
     async (params: {
@@ -219,11 +312,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       disbursementReference?: string;
     }) => {
       await apiReviewFormRequest(params);
-      // Dispatch live Google email alerts on Stage-1 clearance (-> Boss), Boss Approval (-> Employee), or Rejection
+      // Dispatch live Google email alerts on Stage-1 clearance (-> Boss), Boss Approval (-> Employee), Revision Requested, or Rejection
       if (
         params.action === 'hr_endorse' ||
         params.action === 'hr_approve' ||
-        params.action === 'accounting_verify'
+        params.action === 'accounting_verify' ||
+        params.action === 'accounting_pay'
       ) {
         void notifyFormEvent(params.requestId, 'stage1_approved').catch((err) => {
           console.warn('Stage 1 email notification warning:', err);
@@ -231,6 +325,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       } else if (params.action === 'boss_approve') {
         void notifyFormEvent(params.requestId, 'boss_approved').catch((err) => {
           console.warn('Boss approval email notification warning:', err);
+        });
+      } else if (
+        params.action === 'hr_return' ||
+        params.action === 'accounting_return' ||
+        params.action === 'boss_return'
+      ) {
+        void notifyFormEvent(params.requestId, 'revision_requested').catch((err) => {
+          console.warn('Revision request email notification warning:', err);
         });
       } else if (
         params.action === 'hr_reject' ||
@@ -330,9 +432,15 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         profiles,
         leaveBalances,
         announcements,
+        notifications,
+        unreadNotificationCount,
         loading,
         refreshAll,
         submitForm,
+        updateForm,
+        deleteDraft,
+        markNotificationRead,
+        markAllNotificationsRead,
         performReview,
         saveProfile,
         saveLeaveBalance,

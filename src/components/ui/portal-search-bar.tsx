@@ -398,7 +398,7 @@ export function PortalSearchBar({
       </label>
 
       <Search
-        className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-foreground/80"
+        className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground/80 sm:left-4 sm:h-[18px] sm:w-[18px]"
         aria-hidden="true"
       />
 
@@ -431,7 +431,7 @@ export function PortalSearchBar({
           }
         }}
         placeholder={placeholder}
-        className="h-11 w-full rounded-full border border-transparent bg-card pl-11 pr-20 text-[14px] text-foreground outline-none transition-shadow placeholder:text-[var(--fy-faint)] focus-visible:border-[var(--fy-600)] focus-visible:shadow-[0_0_0_3px_var(--muted),0_0_0_5px_var(--fy-600)] sm:h-12 sm:pl-12 sm:pr-24 sm:text-[14.5px] [&::-webkit-search-cancel-button]:hidden"
+        className="h-10 w-full rounded-full border border-transparent bg-card pl-9 pr-9 text-[13.5px] text-foreground outline-none transition-shadow placeholder:text-[var(--fy-faint)] focus-visible:border-[var(--fy-600)] focus-visible:shadow-[0_0_0_3px_var(--muted),0_0_0_5px_var(--fy-600)] sm:h-12 sm:pl-12 sm:pr-24 sm:text-[14.5px] [&::-webkit-search-cancel-button]:hidden"
       />
 
       {/* Right controls inside search pill */}
