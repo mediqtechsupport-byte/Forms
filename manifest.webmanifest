@@ -1,0 +1,63 @@
+{
+  "id": "./",
+  "name": "MediQ Forms — Digital Employee & Approval Portal",
+  "short_name": "MediQ Forms",
+  "description": "Paperless digital forms, mobile receipt uploads, cash advance liquidation, and executive sign-off for MediQ Pharma Inc.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#060e1c",
+  "theme_color": "#0b172b",
+  "categories": ["business", "productivity", "medical"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Employee Portal",
+      "short_name": "Employee",
+      "description": "File forms, save mobile drafts, and track approvals",
+      "url": "./#/employee",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Boss Executive",
+      "short_name": "Boss",
+      "description": "Review pending executive sign-offs and team calendar",
+      "url": "./#/boss",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "HR Admin",
+      "short_name": "HR",
+      "description": "Manage HR requests, team calendar, and leave credits",
+      "url": "./#/hr",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Accounting Admin",
+      "short_name": "Accounting",
+      "description": "Verify BIR receipts, liquidations, and OT payroll",
+      "url": "./#/accounting",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}
