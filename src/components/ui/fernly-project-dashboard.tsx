@@ -370,7 +370,8 @@ const STYLE = `
   --fy-shadow:0 1px 2px rgb(19 26 21/.04),0 8px 24px -12px rgb(19 26 21/.10);
   --fy-pop:0 0 0 1px var(--border),0 24px 60px -20px rgb(19 26 21/.35);
   --fy-deep:color-mix(in srgb,var(--fy-950) 55%,#000);--fy-swirl:color-mix(in srgb,var(--fy-400) 22%,transparent);
-  font-family:"Plus Jakarta Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  font-family:var(--font-sans);
+  font-feature-settings:"ss01";
   font-size:15px;line-height:1.45;color:var(--foreground);background:var(--background);
   font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;color-scheme:light;
 }

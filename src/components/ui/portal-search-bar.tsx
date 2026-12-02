@@ -3,12 +3,14 @@ import {
   ArrowUpRight,
   CalendarDays,
   Clock,
+  CreditCard,
   FileCheck2,
   FileText,
   MapPin,
   Megaphone,
   Receipt,
   Search,
+  ShoppingCart,
   UserRound,
   Wallet,
   X,
@@ -176,6 +178,10 @@ function FormIcon({ type, className = 'h-4 w-4' }: { type: RequestType; classNam
       return <MapPin className={className} />;
     case 'cash_advance':
       return <Wallet className={className} />;
+    case 'purchase_request':
+      return <ShoppingCart className={className} />;
+    case 'payment_request':
+      return <CreditCard className={className} />;
     default:
       return <FileCheck2 className={className} />;
   }

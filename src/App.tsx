@@ -216,6 +216,10 @@ function WorkspaceApp() {
               setSelectedRequestId(null);
               openNewForm('liquidation', ca.id);
             }}
+            onFilePaymentForPr={(pr) => {
+              setSelectedRequestId(null);
+              openNewForm('payment_request', pr.id);
+            }}
             onInspectRequest={(req) => setSelectedRequestId(req.id)}
           />
         </>

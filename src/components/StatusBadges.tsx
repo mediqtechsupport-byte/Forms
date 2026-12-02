@@ -6,6 +6,8 @@ import {
   Banknote,
   FileText,
   FileCheck2,
+  ShoppingCart,
+  CreditCard,
   CheckCircle2,
   XCircle,
   Hourglass,
@@ -43,6 +45,10 @@ export function RequestTypeIcon({
       return <Banknote className={className} />;
     case 'liquidation':
       return <FileCheck2 className={className} />;
+    case 'purchase_request':
+      return <ShoppingCart className={className} />;
+    case 'payment_request':
+      return <CreditCard className={className} />;
     default:
       return <FileText className={className} />;
   }

@@ -29,7 +29,7 @@ const PORTALS: {
     title: 'Employee Portal',
     eyebrow: 'Staff Self-Service',
     summary:
-      'File digital Leave, Overtime, Official Business, Cash Advance, Liquidation, and Expense Reimbursement slips with mobile drafts, receipt uploads, and e-signatures.',
+      'File Leave, Overtime, Official Business, Cash Advance, Liquidation, Reimbursement, Purchase Request, and Request for Payment slips with drafts and e-signatures.',
     icon: LayoutDashboard,
   },
   {
@@ -47,7 +47,7 @@ const PORTALS: {
     title: 'Accounting Admin',
     eyebrow: 'Stage 1 · Finance & Payroll',
     summary:
-      'Inspect BIR official receipts, verify reimbursement and cash advance claims, audit overtime payroll, and forward cleared slips to Boss.',
+      'Inspect BIR receipts, vendor quotes, Purchase Requests, Requests for Payment (BIR EWT), reimbursements, cash advances, and overtime payroll.',
     icon: Calculator,
   },
   {
@@ -87,7 +87,7 @@ export function PortalGatewayPage() {
   return (
     <div
       className="flex min-h-[100dvh] flex-col bg-[#060e1c] text-[#f5efe4]"
-      style={{ fontFamily: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif" }}
+      style={{ fontFamily: 'var(--font-sans)' }}
     >
       {/* Midnight Navy Top Bar */}
       <header className="w-full border-b border-[#203456] bg-[#0b172b]">
@@ -191,7 +191,7 @@ export function PortalGatewayPage() {
                 </p>
               </div>
               <div className="border-l border-white/12 px-3 sm:px-0 sm:pl-6">
-                <p className="text-lg font-semibold tracking-tight text-[#f5efe4] sm:text-xl">7</p>
+                <p className="text-lg font-semibold tracking-tight text-[#f5efe4] sm:text-xl">9</p>
                 <p className="text-[10.5px] whitespace-nowrap text-[#b7afa2] sm:text-[11px]">
                   Digital Forms
                 </p>

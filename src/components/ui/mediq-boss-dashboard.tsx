@@ -108,6 +108,8 @@ const FORM_CATEGORIES: { type: RequestType; shortCode: string }[] = [
   { type: "official_business", shortCode: "OB" },
   { type: "cash_advance", shortCode: "CA" },
   { type: "liquidation", shortCode: "LQ" },
+  { type: "purchase_request", shortCode: "PR" },
+  { type: "payment_request", shortCode: "RFP" },
   { type: "other", shortCode: "HR" },
 ];
 
@@ -177,7 +179,8 @@ const STYLE = `
   --fy-shadow:0 1px 2px rgb(13 28 54/.05),0 10px 26px -14px rgb(13 28 54/.12);
   --fy-pop:0 0 0 1px var(--border),0 24px 60px -20px rgb(13 28 54/.32);
   --fy-deep:color-mix(in srgb,var(--fy-950) 76%,#030812);--fy-swirl:rgb(228 213 187/.18);
-  font-family:"Plus Jakarta Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  font-family:var(--font-sans);
+  font-feature-settings:"ss01";
   font-size:15px;line-height:1.45;color:var(--foreground);background:var(--background);
   font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;color-scheme:light;
 }
@@ -748,7 +751,7 @@ function CompanyMixBarsCard({
           Audit Trail
         </Chip>
       </div>
-      <ol className="mt-9 grid min-h-[168px] flex-1 grid-cols-6 gap-2 sm:gap-3 xl:min-h-[155px]">
+      <ol className="mt-9 grid min-h-[168px] flex-1 grid-cols-9 gap-1 sm:gap-2 xl:min-h-[155px]">
         {bars.map((bar, i) => (
           <li key={bar.type} className="grid min-w-0 grid-rows-[1fr_auto] gap-2.5">
             <button
@@ -1779,7 +1782,13 @@ function TabBar({
             const on = n.id === view;
             const Icon = n.icon;
             const shortLabel =
-              n.id === "approvals" ? "Queue" : n.id === "all" ? "Forms" : "Home";
+              n.id === "approvals"
+                ? "Queue"
+                : n.id === "calendar"
+                  ? "Calendar"
+                  : n.id === "all"
+                    ? "Forms"
+                    : "Home";
             return (
               <li key={n.id}>
                 <button

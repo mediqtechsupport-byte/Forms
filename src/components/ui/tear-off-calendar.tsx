@@ -66,9 +66,9 @@ export const NOTE_COLORS: Record<NoteColor, [string, string]> = {
 };
 const COLOR_NAMES = Object.keys(NOTE_COLORS) as NoteColor[];
 
-const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", "Inter", system-ui, sans-serif';
-const NOTE_FONT = '"Caveat", "Bradley Hand", "Segoe Print", "Marker Felt", "Comic Sans MS", cursive';
-const NOTE_FONT_URL = "https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&display=swap";
+const FONT = 'var(--font-sans, "Instrument Sans", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif)';
+const NOTE_FONT = FONT;
+const NOTE_FONT_URL = "https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap";
 
 const STRIP = 30; // height of the binding strip
 const TEAR_Y = STRIP + 6; // the perforation: the paper rips along this line
@@ -125,7 +125,7 @@ function makeNames(locale: string): Names {
 /* ------------------------------------------- styles ---------------------------------------- */
 
 const STYLES = `
-.toc-root{-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+.toc-root{-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;font-feature-settings:"ss01"}
 .toc-paper::before{content:"";position:absolute;inset:0;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 .toc-zone{position:absolute;z-index:8;cursor:grab;touch-action:none}
 .toc-perf{position:absolute;left:5px;right:5px;height:2px;z-index:7;pointer-events:none;background-image:radial-gradient(circle,color-mix(in srgb,currentColor 38%,transparent) 0,color-mix(in srgb,currentColor 38%,transparent) .8px,transparent 1.1px);background-size:6px 2px}
@@ -767,6 +767,7 @@ function Sticky({ note, tilt, editable, fresh, leaving, inputRef, onChange, onSa
         <span className="toc-sticky-curl" aria-hidden />
         <textarea
           ref={inputRef}
+          className="toc-sticky-input"
           value={note.text}
           readOnly={!editable}
           tabIndex={editable ? 0 : -1}
@@ -1079,7 +1080,7 @@ export function TearOffCalendar({
   weekStartsOn = 0,
   fontFamily = FONT,
   noteFontFamily = NOTE_FONT,
-  loadNoteFont = true,
+  loadNoteFont = false,
   className,
   style,
   ...props
@@ -1302,14 +1303,14 @@ export function TearOffCalendar({
       {...props}
       ref={root}
       onKeyDown={onKeyDown}
-      className={cn("toc-root relative mx-auto w-full max-w-[880px] select-none rounded-[34px] border border-border bg-muted p-2.5 text-foreground shadow-[0_40px_80px_-50px_rgba(0,0,0,.5)] min-[760px]:p-3", className)}
+      className={cn("toc-root @container relative mx-auto w-full max-w-[880px] select-none rounded-[28px] border border-border bg-muted p-2.5 text-foreground shadow-[0_40px_80px_-50px_rgba(0,0,0,.5)] @[700px]:rounded-[34px] @[700px]:p-3", className)}
       style={{ fontFamily, ["--toc-accent" as string]: accent, ["--toc-note-font" as string]: noteFontFamily, ...style }}
     >
       <style>{STYLES}</style>
-      <div className="grid gap-2.5 min-[760px]:grid-cols-[minmax(0,292px)_minmax(0,1fr)] min-[760px]:gap-3">
+      <div className="grid gap-2.5 @[700px]:grid-cols-[minmax(0,268px)_minmax(0,1fr)] @[700px]:gap-3">
         {/* side panel */}
         <aside
-          className="relative flex flex-col overflow-hidden rounded-[25px] p-4 text-white min-[760px]:p-5"
+          className="relative flex flex-col overflow-hidden rounded-[22px] p-4 text-white @[700px]:rounded-[25px] @[700px]:p-5"
           style={{ background: `linear-gradient(162deg, color-mix(in srgb, ${accent} 86%, #fff) 0%, ${accent} 44%, color-mix(in srgb, ${accent} 76%, #000) 100%)`, boxShadow: "inset 0 1px 0 rgba(255,255,255,.28), inset 0 0 0 1px rgba(255,255,255,.08)" }}
         >
           <span aria-hidden className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full" style={{ background: "radial-gradient(closest-side, rgba(255,255,255,.3), rgba(255,255,255,0))" }} />
@@ -1324,17 +1325,17 @@ export function TearOffCalendar({
             )}
           </div>
 
-          <div className="relative mt-1 flex items-center gap-4 min-[760px]:mt-5 min-[760px]:flex-col min-[760px]:gap-0">
-            <div key={selectedKey} className="toc-big text-[84px] min-[760px]:text-[136px]">
+          <div className="relative mt-1 flex items-center gap-4 @[700px]:mt-5 @[700px]:flex-col @[700px]:gap-0">
+            <div key={selectedKey} className="toc-big text-[76px] @[700px]:text-[132px]">
               {selectedDay}
             </div>
-            <div className="min-w-0 min-[760px]:mt-3 min-[760px]:text-center">
-              <p className="truncate text-[17px] font-medium uppercase tracking-[.2em] min-[760px]:text-[18px]">{names.weekdaysLong[selectedWeekday]}</p>
-              <p className="mt-0.5 text-[12.5px] text-white/75 min-[760px]:hidden">{onTodayView && selectedKey === todayKey ? "Today" : names.monthsLong[vm]} · {monthNotes.length} pinned</p>
+            <div className="min-w-0 @[700px]:mt-3 @[700px]:text-center">
+              <p className="truncate text-[16px] font-medium uppercase tracking-[.2em] @[700px]:text-[18px]">{names.weekdaysLong[selectedWeekday]}</p>
+              <p className="mt-0.5 text-[12.5px] text-white/75 @[700px]:hidden">{onTodayView && selectedKey === todayKey ? "Today" : names.monthsLong[vm]} · {monthNotes.length} pinned</p>
             </div>
           </div>
 
-          <div className="relative mt-auto hidden pt-5 min-[760px]:block">
+          <div className="relative mt-auto hidden pt-5 @[700px]:block">
             <p className="text-[13.5px] font-semibold">Pinned notes</p>
             {monthNotes.length ? (
               <ul className="mt-1.5 space-y-0.5">
@@ -1357,7 +1358,7 @@ export function TearOffCalendar({
           <button
             type="button"
             onClick={() => openDay(selectedKey, true)}
-            className="toc-side-btn relative mt-3 flex items-center justify-between rounded-none border-b border-white/70 pb-2 pt-1 text-left text-[13.5px] italic text-white min-[760px]:mt-4"
+            className="toc-side-btn relative mt-3 flex items-center justify-between rounded-none border-b border-white/70 pb-2 pt-1 text-left text-[13.5px] italic text-white @[700px]:mt-4"
             style={{ background: "transparent" }}
           >
             {notes[selectedKey] ? "Edit the note" : "Pin a note"} on the {selectedDay}
@@ -1369,7 +1370,7 @@ export function TearOffCalendar({
 
         {/* pad */}
         <div className="relative pb-3 pr-2">
-          <div className="relative isolate h-[404px] min-[760px]:h-[478px]">
+          <div className="relative isolate h-[404px] @[700px]:h-[478px]">
             {[4, 3, 2, 1].map((i) => (
               <span
                 key={i}

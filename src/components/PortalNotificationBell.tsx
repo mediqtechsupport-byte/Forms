@@ -200,14 +200,14 @@ export function PortalNotificationBell({
       </button>
 
       {open && (
-        <div className="fixed inset-x-3 top-16 z-50 overflow-hidden rounded-[22px] border border-[#dfd5c5] bg-[#fdfbf7] shadow-[0_24px_60px_-14px_rgba(7,19,41,0.35)] sm:absolute sm:inset-x-auto sm:top-11 sm:right-0 sm:w-[370px]">
-          <div className="flex items-center justify-between border-b border-[#dfd5c5] bg-[#f4efe6]/80 px-4 py-3">
+        <div className="fixed inset-x-3 top-[72px] z-50 overflow-hidden rounded-[22px] border border-[var(--border)] bg-[var(--popover)] text-[var(--popover-foreground)] shadow-[var(--fy-pop,0_24px_60px_-14px_rgba(7,19,41,0.45))] sm:absolute sm:inset-x-auto sm:top-[calc(100%+10px)] sm:right-0 sm:w-[376px]">
+          <div className="flex items-center justify-between border-b border-[var(--border)] bg-[var(--muted)] px-4 py-3">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold tracking-wider text-[#0d1c36] uppercase">
+              <span className="text-xs font-bold tracking-wider text-[var(--foreground)] uppercase">
                 Live Notifications
               </span>
               {unreadCount > 0 && (
-                <span className="rounded-full bg-[#163362] px-2 py-0.5 text-[10px] font-bold text-[#f7f2e8]">
+                <span className="rounded-full bg-[var(--primary)] px-2 py-0.5 text-[10px] font-bold text-[var(--primary-foreground)]">
                   {unreadCount} new
                 </span>
               )}
@@ -216,7 +216,7 @@ export function PortalNotificationBell({
               <button
                 type="button"
                 onClick={handleMarkAllRead}
-                className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-semibold text-[#163362] hover:underline"
+                className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-semibold text-[var(--fy-text,var(--primary))] hover:underline"
               >
                 <CheckCheck className="h-3.5 w-3.5" />
                 Mark all read
@@ -224,12 +224,14 @@ export function PortalNotificationBell({
             )}
           </div>
 
-          <div className="max-h-[380px] divide-y divide-[#dfd5c5]/60 overflow-y-auto">
+          <div className="max-h-[380px] divide-y divide-[var(--border)] overflow-y-auto">
             {allAlerts.length === 0 ? (
               <div className="px-5 py-10 text-center">
-                <Bell className="mx-auto h-7 w-7 text-[#8a8478]/60" />
-                <p className="mt-2 text-xs font-semibold text-[#0d1c36]">You&apos;re all caught up</p>
-                <p className="mt-0.5 text-[11px] text-[#646159]">
+                <Bell className="mx-auto h-7 w-7 text-[var(--muted-foreground)] opacity-60" />
+                <p className="mt-2 text-xs font-semibold text-[var(--foreground)]">
+                  You&apos;re all caught up
+                </p>
+                <p className="mt-0.5 text-[11px] text-[var(--muted-foreground)]">
                   Form approvals, revision alerts, HR memos &amp; overdue liquidations appear here live.
                 </p>
               </div>
@@ -239,24 +241,24 @@ export function PortalNotificationBell({
                   key={alert.id}
                   type="button"
                   onClick={() => handleSelectAlert(alert)}
-                  className={`flex w-full cursor-pointer items-start gap-3 px-4 py-3 text-left transition hover:bg-[#f4efe6]/80 ${
-                    !alert.isRead ? 'bg-sky-50/45' : ''
+                  className={`flex w-full cursor-pointer items-start gap-3 px-4 py-3 text-left transition hover:bg-[var(--accent)] ${
+                    !alert.isRead ? 'bg-[var(--fy-soft,var(--muted))]' : ''
                   }`}
                 >
                   {renderIcon(alert.type)}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-2">
-                      <p className="text-xs font-bold text-[#0d1c36]">{alert.title}</p>
-                      <span className="shrink-0 text-[10px] font-medium text-[#8a8478]">
+                      <p className="text-xs font-bold text-[var(--foreground)]">{alert.title}</p>
+                      <span className="shrink-0 text-[10px] font-medium text-[var(--muted-foreground)]">
                         {relativeTime(alert.createdAt)}
                       </span>
                     </div>
-                    <p className="mt-0.5 line-clamp-2 text-[11.5px] leading-snug text-[#4a5568]">
+                    <p className="mt-0.5 line-clamp-2 text-[11.5px] leading-snug text-[var(--muted-foreground)]">
                       {alert.message}
                     </p>
                   </div>
                   {!alert.isRead && (
-                    <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#163362]" />
+                    <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[var(--primary)]" />
                   )}
                 </button>
               ))

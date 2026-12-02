@@ -69,6 +69,22 @@ const FORM_ACCENTS: Record<
     tagBg: 'bg-teal-50 text-teal-800 border-teal-200/80',
     routePills: ['Accounting', 'Boss'],
   },
+  purchase_request: {
+    glowRgb: '37, 99, 235',
+    iconWrap:
+      'bg-blue-500/12 text-blue-700 ring-1 ring-blue-500/25 group-hover:bg-blue-600 group-hover:text-white',
+    borderHover: 'hover:border-blue-300/90',
+    tagBg: 'bg-blue-50 text-blue-800 border-blue-200/80',
+    routePills: ['Accounting', 'Boss'],
+  },
+  payment_request: {
+    glowRgb: '124, 58, 237',
+    iconWrap:
+      'bg-violet-500/12 text-violet-700 ring-1 ring-violet-500/25 group-hover:bg-violet-600 group-hover:text-white',
+    borderHover: 'hover:border-violet-300/90',
+    tagBg: 'bg-violet-50 text-violet-800 border-violet-200/80',
+    routePills: ['Accounting', 'Boss'],
+  },
   other: {
     glowRgb: '71, 85, 105',
     iconWrap:
@@ -86,6 +102,8 @@ const FORM_ORDER: RequestType[] = [
   'official_business',
   'cash_advance',
   'liquidation',
+  'purchase_request',
+  'payment_request',
   'other',
 ];
 

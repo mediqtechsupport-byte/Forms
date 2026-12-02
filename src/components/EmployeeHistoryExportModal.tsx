@@ -237,12 +237,17 @@ function printHistoryReport(params: {
 <head>
   <meta charset="utf-8" />
   <title>${escapeHtml(params.archiveCode)} — ${escapeHtml(params.reportTitle)}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     @page { size: A4 landscape; margin: 12mm; }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-family: "Instrument Sans", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      font-feature-settings: "ss01";
+      font-variant-numeric: tabular-nums;
       color: #0d1c36;
       background: #ffffff;
       font-size: 10.5px;
@@ -269,7 +274,7 @@ function printHistoryReport(params: {
       padding: 6px 12px;
       background: #f4efe6;
     }
-    .archive-code { font-family: ui-monospace, monospace; font-size: 12px; font-weight: 800; color: #0f2344; }
+    .archive-code { font-family: "Instrument Sans", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; font-feature-settings: "ss01"; font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 700; letter-spacing: 0.02em; color: #0f2344; }
     .archive-sub { font-size: 9px; color: #5c5951; margin-top: 2px; }
     .meta-grid {
       display: grid;
@@ -315,7 +320,7 @@ function printHistoryReport(params: {
     }
     tr { break-inside: avoid; page-break-inside: avoid; }
     tbody tr:nth-child(even) { background: #fdfbf7; }
-    .mono { font-family: ui-monospace, monospace; }
+    .mono { font-family: "Instrument Sans", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; font-feature-settings: "ss01"; font-variant-numeric: tabular-nums; }
     .nowrap { white-space: nowrap; }
     .center { text-align: center; }
     .sub { font-size: 8.8px; color: #646159; margin-top: 2px; }
@@ -710,7 +715,7 @@ export function EmployeeHistoryExportModal({
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-[#060e1c]/75 p-0 pt-6 backdrop-blur-sm sm:items-center sm:p-5"
-      style={{ fontFamily: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif" }}
+      style={{ fontFamily: 'var(--font-sans)' }}
     >
       <div className="relative flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-t-[26px] border border-border bg-muted text-foreground shadow-[0_28px_70px_rgba(0,0,0,0.6)] sm:rounded-[28px]">
         {/* Dark Navy Swirl Modal Header */}
@@ -836,7 +841,9 @@ export function EmployeeHistoryExportModal({
                       <option value="reimbursement">Expense Reimbursement</option>
                       <option value="official_business">Official Business</option>
                       <option value="cash_advance">Cash Advance</option>
-                  <option value="liquidation">Cash Advance Liquidation</option>
+                      <option value="liquidation">Liquidation Report (MQ-FIN-03)</option>
+                      <option value="purchase_request">Purchase Request (MQ-FIN-04)</option>
+                      <option value="payment_request">Request for Payment (MQ-FIN-05)</option>
                       <option value="other">Other HR / Admin</option>
                     </select>
                   </label>

@@ -142,7 +142,7 @@ export function AcceptInvitePage() {
   return (
     <div
       className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#060e1c] p-4 text-[#f5efe4] sm:p-6"
-      style={{ fontFamily: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif" }}
+      style={{ fontFamily: 'var(--font-sans)' }}
     >
       <div className="w-full max-w-xl overflow-hidden rounded-[28px] border border-[#203456] bg-[#11213c] shadow-[0_28px_70px_rgba(0,0,0,0.7)]">
         {/* Midnight Navy Brand Header */}

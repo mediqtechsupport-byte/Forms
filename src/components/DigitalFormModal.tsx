@@ -20,6 +20,9 @@ import {
   Trash2,
   FileCheck2,
   ArrowUpRight,
+  ShoppingCart,
+  CreditCard,
+  Star,
 } from 'lucide-react';
 import type { ReviewAction } from '../lib/api';
 import {
@@ -30,6 +33,7 @@ import {
   formatPHP,
   getBossWaitReason,
   getCashAdvanceLiquidationState,
+  getPurchaseRequestPaymentState,
   getSubtypeLabel,
   isReadyForBoss,
 } from '../lib/constants';
@@ -50,6 +54,7 @@ interface DigitalFormModalProps {
   onClose: () => void;
   onEditRequest?: (req: FormRequest) => void;
   onLiquidateAdvance?: (ca: FormRequest) => void;
+  onFilePaymentForPr?: (pr: FormRequest) => void;
   onInspectRequest?: (req: FormRequest) => void;
 }
 
@@ -59,6 +64,7 @@ export function DigitalFormModal({
   onClose,
   onEditRequest,
   onLiquidateAdvance,
+  onFilePaymentForPr,
   onInspectRequest,
 }: DigitalFormModalProps) {
   const {
@@ -115,6 +121,16 @@ export function DigitalFormModal({
       ? allRequests.find((r) => r.id === request.parent_request_id) ?? null
       : null;
 
+  const prPaymentState =
+    request.request_type === 'purchase_request'
+      ? getPurchaseRequestPaymentState(request, allRequests)
+      : null;
+
+  const parentPurchaseRequest =
+    request.request_type === 'payment_request' && request.parent_request_id
+      ? allRequests.find((r) => r.id === request.parent_request_id) ?? null
+      : null;
+
   // Strict sequential routing: HR clears HR forms first, Accounting clears Money forms first, ONLY THEN Boss signs off
   const canHrAct =
     !isBossLocked &&
@@ -128,7 +144,14 @@ export function DigitalFormModal({
     !isBossLocked &&
     portalContext === 'accounting' &&
     profile?.role === 'accounting' &&
-    ['reimbursement', 'cash_advance', 'liquidation', 'overtime'].includes(request.request_type) &&
+    [
+      'reimbursement',
+      'cash_advance',
+      'liquidation',
+      'purchase_request',
+      'payment_request',
+      'overtime',
+    ].includes(request.request_type) &&
     request.accounting_status === 'pending' &&
     !['draft', 'needs_revision', 'cancelled', 'rejected'].includes(request.status);
 
@@ -315,7 +338,7 @@ export function DigitalFormModal({
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-[#071329]/65 p-0 pt-6 backdrop-blur-sm sm:items-start sm:p-6"
-      style={{ fontFamily: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif" }}
+      style={{ fontFamily: 'var(--font-sans)' }}
     >
       <div className="print-slip-container relative my-auto w-full max-w-4xl overflow-hidden rounded-t-[26px] border border-[#dfd5c5] bg-white shadow-[0_28px_70px_rgba(7,19,41,0.34)] sm:rounded-[28px]">
         {/* Top Modal Utility Bar (Hidden on Print) */}
@@ -1047,6 +1070,329 @@ export function DigitalFormModal({
               </div>
             )}
 
+            {/* Purchase Request (MQ-FIN-04) Procurement Summary, Line Items & Vendor Quotes */}
+            {request.request_type === 'purchase_request' && (
+              <div className="space-y-4">
+                <div className="overflow-hidden rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50/80 via-white to-[#f4efe6]/70 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="grid h-8 w-8 place-items-center rounded-xl bg-blue-700 text-white">
+                        <ShoppingCart className="h-4 w-4" />
+                      </span>
+                      <div>
+                        <p className="text-[11px] font-bold tracking-wider text-blue-900 uppercase">
+                          Purchase Request &amp; Vendor Canvass (MQ-FIN-04)
+                        </p>
+                        <p className="text-xs text-slate-600">
+                          {request.metadata?.pr_preferred_vendor || request.merchant_name
+                            ? `Recommended Supplier: ${request.metadata?.pr_preferred_vendor || request.merchant_name}`
+                            : 'Pre-purchase spending & quotation approval'}
+                        </p>
+                      </div>
+                    </div>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${
+                        request.metadata?.pr_budget_status === 'unbudgeted'
+                          ? 'bg-amber-100 text-amber-900'
+                          : 'bg-emerald-100 text-emerald-800'
+                      }`}
+                    >
+                      {request.metadata?.pr_budget_status === 'unbudgeted'
+                        ? 'Unbudgeted / Special'
+                        : 'Budgeted Opex'}
+                    </span>
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                    <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5">
+                      <p className="text-[10px] font-bold tracking-wider text-slate-500 uppercase">
+                        Target Date Needed
+                      </p>
+                      <p className="mt-0.5 text-sm font-bold text-slate-900">
+                        {formatDate(request.metadata?.pr_needed_by_date || request.start_date)}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5">
+                      <p className="text-[10px] font-bold tracking-wider text-slate-500 uppercase">
+                        Delivery Location
+                      </p>
+                      <p className="mt-0.5 text-sm font-bold text-slate-900">
+                        {request.metadata?.pr_delivery_location || request.destination || '—'}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-blue-200 bg-blue-50/70 px-3.5 py-2.5">
+                      <p className="text-[10px] font-bold tracking-wider text-blue-800 uppercase">
+                        Total Estimated Cost
+                      </p>
+                      <p className="mt-0.5 text-base font-extrabold text-blue-950">
+                        {formatPHP(request.amount ?? 0)}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Live Request for Payment Link Banner (once Boss-approved) */}
+                {prPaymentState && !isDraft && ['approved', 'paid'].includes(request.status) && (
+                  <div
+                    className={`no-print flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3.5 text-xs ${
+                      prPaymentState.status === 'paid'
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-950'
+                        : prPaymentState.status === 'in_progress'
+                          ? 'border-violet-200 bg-violet-50 text-violet-950'
+                          : 'border-blue-200 bg-blue-50 text-blue-950'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <CreditCard className="h-4.5 w-4.5 shrink-0" />
+                      <div>
+                        <p className="font-bold tracking-wide uppercase">
+                          {prPaymentState.status === 'paid'
+                            ? `Vendor Payment Approved · ${prPaymentState.paymentRequest?.reference_no}`
+                            : prPaymentState.status === 'in_progress'
+                              ? `Payment Request In Review · ${prPaymentState.paymentRequest?.reference_no}`
+                              : 'Purchase Approved — Ready for Supplier Payment (MQ-FIN-05)'}
+                        </p>
+                        <p className="mt-0.5 text-[11px] opacity-85">
+                          {prPaymentState.status === 'paid'
+                            ? 'Linked Request for Payment has been cleared by Accounting and Boss.'
+                            : 'Once the supplier sends the invoice/SOA, file an RFP linked to this PR.'}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {prPaymentState.paymentRequest && onInspectRequest && (
+                        <button
+                          type="button"
+                          onClick={() => onInspectRequest(prPaymentState.paymentRequest!)}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#163362] px-3.5 py-1.5 text-xs font-bold text-[#f7f2e8] transition hover:brightness-110"
+                        >
+                          Open {prPaymentState.paymentRequest.reference_no}
+                          <ArrowUpRight className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                      {isOwner && !prPaymentState.paymentRequest && onFilePaymentForPr && (
+                        <button
+                          type="button"
+                          onClick={() => onFilePaymentForPr(request)}
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-b from-[#163362] to-[#071329] px-4 py-1.5 text-xs font-bold text-[#f7f2e8] shadow-xs transition hover:brightness-110"
+                        >
+                          <CreditCard className="h-3.5 w-3.5" />
+                          File Request for Payment (MQ-FIN-05)
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Itemized Purchase Requisition Table */}
+                {Array.isArray(request.metadata?.pr_items) && request.metadata.pr_items.length > 0 && (
+                  <div className="overflow-hidden rounded-xl border border-slate-200">
+                    <div className="bg-blue-50/80 px-4 py-2 text-xs font-bold tracking-wider text-blue-900 uppercase">
+                      Itemized Purchase Requisition ({request.metadata.pr_items.length}{' '}
+                      {request.metadata.pr_items.length === 1 ? 'Item' : 'Items'})
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[480px] text-left text-xs sm:text-sm">
+                        <thead className="border-y border-slate-200 bg-white text-xs text-slate-500">
+                          <tr>
+                            <th className="px-3 py-2 font-semibold">Item &amp; Specification</th>
+                            <th className="px-3 py-2 text-center font-semibold">Qty</th>
+                            <th className="px-3 py-2 text-right font-semibold">Unit Cost</th>
+                            <th className="px-3 py-2 text-right font-semibold">Line Total</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {request.metadata.pr_items.map((item, idx) => (
+                            <tr key={idx}>
+                              <td className="px-3 py-2">
+                                <p className="font-semibold text-slate-800">{item.item_name}</p>
+                                {item.specification && (
+                                  <p className="text-[11px] text-slate-500">{item.specification}</p>
+                                )}
+                              </td>
+                              <td className="whitespace-nowrap px-3 py-2 text-center text-slate-700">
+                                {item.qty} {item.unit}
+                              </td>
+                              <td className="whitespace-nowrap px-3 py-2 text-right text-slate-700">
+                                {formatPHP(item.unit_price)}
+                              </td>
+                              <td className="whitespace-nowrap px-3 py-2 text-right font-semibold text-slate-900">
+                                {formatPHP((Number(item.qty) || 0) * (Number(item.unit_price) || 0))}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                        <tfoot className="border-t border-slate-200 bg-slate-50 font-bold">
+                          <tr>
+                            <td colSpan={3} className="px-3 py-2.5 text-right text-xs uppercase">
+                              Total Estimated Purchase Cost
+                            </td>
+                            <td className="whitespace-nowrap px-3 py-2.5 text-right text-blue-800">
+                              {formatPHP(request.amount ?? 0)}
+                            </td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
+                {/* Vendor Quotation Canvass Comparison */}
+                {Array.isArray(request.metadata?.pr_vendor_quotes) &&
+                  request.metadata.pr_vendor_quotes.length > 0 && (
+                    <div className="overflow-hidden rounded-xl border border-slate-200">
+                      <div className="bg-slate-50 px-4 py-2 text-xs font-bold tracking-wider text-slate-700 uppercase">
+                        Vendor Quotation Comparison ({request.metadata.pr_vendor_quotes.length}{' '}
+                        {request.metadata.pr_vendor_quotes.length === 1 ? 'Quote' : 'Quotes'})
+                      </div>
+                      <div className="overflow-x-auto">
+                        <table className="w-full min-w-[460px] text-left text-xs sm:text-sm">
+                          <thead className="border-y border-slate-200 bg-white text-xs text-slate-500">
+                            <tr>
+                              <th className="px-3 py-2 font-semibold">Supplier / Vendor</th>
+                              <th className="px-3 py-2 font-semibold">Payment Terms</th>
+                              <th className="px-3 py-2 font-semibold">Lead Time</th>
+                              <th className="px-3 py-2 text-right font-semibold">Quoted Total</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {request.metadata.pr_vendor_quotes.map((q, idx) => (
+                              <tr key={idx} className={q.recommended ? 'bg-blue-50/45' : ''}>
+                                <td className="px-3 py-2 font-semibold text-slate-900">
+                                  <span className="inline-flex items-center gap-1.5">
+                                    {q.vendor_name}
+                                    {q.recommended && (
+                                      <span className="inline-flex items-center gap-0.5 rounded-full bg-blue-700 px-2 py-0.5 text-[10px] font-bold text-white">
+                                        <Star className="h-2.5 w-2.5 fill-current" />
+                                        Recommended
+                                      </span>
+                                    )}
+                                  </span>
+                                </td>
+                                <td className="px-3 py-2 text-xs text-slate-600">
+                                  {q.payment_terms || '—'}
+                                </td>
+                                <td className="px-3 py-2 text-xs text-slate-600">
+                                  {q.lead_time || '—'}
+                                </td>
+                                <td className="whitespace-nowrap px-3 py-2 text-right font-bold text-slate-900">
+                                  {formatPHP(q.quoted_amount)}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      {request.metadata.pr_vendor_justification && (
+                        <div className="border-t border-slate-200 bg-slate-50/70 px-4 py-2 text-xs text-slate-700">
+                          <strong>Supplier Selection Justification:</strong>{' '}
+                          {request.metadata.pr_vendor_justification}
+                        </div>
+                      )}
+                    </div>
+                  )}
+              </div>
+            )}
+
+            {/* Request for Payment (MQ-FIN-05) Vendor Settlement & BIR EWT Card */}
+            {request.request_type === 'payment_request' && (
+              <div className="overflow-hidden rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-50/80 via-white to-[#f4efe6]/70 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="grid h-8 w-8 place-items-center rounded-xl bg-violet-700 text-white">
+                      <CreditCard className="h-4 w-4" />
+                    </span>
+                    <div>
+                      <p className="text-[11px] font-bold tracking-wider text-violet-900 uppercase">
+                        Request for Payment &amp; BIR EWT Summary (MQ-FIN-05)
+                      </p>
+                      <p className="text-xs text-slate-600">
+                        Payee: <strong className="text-slate-900">{request.metadata?.rfp_payee_name || request.merchant_name || '—'}</strong>
+                        {request.metadata?.rfp_payee_tin ? ` · TIN: ${request.metadata.rfp_payee_tin}` : ''}
+                      </p>
+                    </div>
+                  </div>
+                  {parentPurchaseRequest && onInspectRequest ? (
+                    <button
+                      type="button"
+                      onClick={() => onInspectRequest(parentPurchaseRequest)}
+                      className="no-print inline-flex cursor-pointer items-center gap-1 rounded-full border border-violet-300 bg-white px-3 py-1 text-xs font-bold text-violet-800 transition hover:bg-violet-50"
+                    >
+                      Linked PR: {parentPurchaseRequest.reference_no}
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                    </button>
+                  ) : request.metadata?.parent_pr_reference ? (
+                    <span className="rounded-full bg-violet-100 px-2.5 py-0.5 text-[11px] font-bold text-violet-800">
+                      Linked PR: {request.metadata.parent_pr_reference}
+                    </span>
+                  ) : null}
+                </div>
+
+                <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                  <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5">
+                    <p className="text-[10px] font-bold tracking-wider text-slate-500 uppercase">
+                      Gross Invoice Amount
+                    </p>
+                    <p className="mt-0.5 text-base font-extrabold text-slate-900">
+                      {formatPHP(request.metadata?.rfp_gross_amount ?? request.amount ?? 0)}
+                    </p>
+                    <p className="text-[10px] text-slate-500">
+                      {request.metadata?.rfp_vat_status === 'non_vat'
+                        ? 'Non-VAT'
+                        : request.metadata?.rfp_vat_status === 'vat_exempt'
+                          ? 'VAT-Exempt'
+                          : 'VAT-Inclusive (12%)'}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5">
+                    <p className="text-[10px] font-bold tracking-wider text-amber-900 uppercase">
+                      Less: BIR EWT ({request.metadata?.rfp_ewt_rate ?? 0}%)
+                    </p>
+                    <p className="mt-0.5 text-base font-extrabold text-amber-950">
+                      − {formatPHP(request.metadata?.rfp_ewt_amount ?? 0)}
+                    </p>
+                    <p className="text-[10px] text-amber-800">BIR Form 2307 Creditable</p>
+                  </div>
+                  <div className="rounded-xl border border-violet-300 bg-violet-50 px-3.5 py-2.5">
+                    <p className="text-[10px] font-bold tracking-wider text-violet-900 uppercase">
+                      Net Amount Payable
+                    </p>
+                    <p className="mt-0.5 text-base font-extrabold text-violet-950">
+                      {formatPHP(request.metadata?.rfp_net_payable ?? request.amount ?? 0)}
+                    </p>
+                    <p className="text-[10px] text-violet-800">
+                      Due: {formatDate(request.metadata?.rfp_due_date || request.start_date)}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-3 grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-white p-3 text-xs sm:grid-cols-3">
+                  <div>
+                    <p className="text-[10px] font-bold text-slate-500 uppercase">Invoice / Billing #</p>
+                    <p className="mt-0.5 font-semibold text-slate-900">
+                      {request.metadata?.rfp_invoice_no || request.receipt_or_number || '—'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-bold text-slate-500 uppercase">Disbursement Mode</p>
+                    <p className="mt-0.5 font-semibold text-slate-900">
+                      {request.payment_method
+                        ? PAYMENT_METHOD_LABELS[request.payment_method] ?? request.payment_method
+                        : '—'}
+                      {request.metadata?.rfp_bank_name ? ` · ${request.metadata.rfp_bank_name}` : ''}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-bold text-slate-500 uppercase">Payee Account / Check</p>
+                    <p className="mt-0.5 font-semibold text-slate-900">
+                      {request.metadata?.rfp_account_name || '—'}
+                      {request.metadata?.rfp_account_number ? ` · ${request.metadata.rfp_account_number}` : ''}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* BIR Itemized Expense Breakdown Table */}
             {Array.isArray(request.metadata?.line_items) &&
               request.metadata.line_items.length > 0 && (
@@ -1660,19 +2006,21 @@ export function DigitalFormModal({
                       )}
                       Approve &amp; Send to Boss
                     </button>
-                    <button
-                      type="button"
-                      disabled={submitting !== null}
-                      onClick={() => handleAction('accounting_pay')}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-[#dfd5c5] bg-[#fdfbf7] px-4 py-2.5 text-xs font-bold text-[#0f2344] transition hover:border-[#163362] hover:bg-white disabled:opacity-60"
-                    >
-                      {submitting === 'accounting_pay' ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <Banknote className="h-4 w-4" />
-                      )}
-                      Mark Paid &amp; Send to Boss
-                    </button>
+                    {request.request_type !== 'purchase_request' && (
+                      <button
+                        type="button"
+                        disabled={submitting !== null}
+                        onClick={() => handleAction('accounting_pay')}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#dfd5c5] bg-[#fdfbf7] px-4 py-2.5 text-xs font-bold text-[#0f2344] transition hover:border-[#163362] hover:bg-white disabled:opacity-60"
+                      >
+                        {submitting === 'accounting_pay' ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Banknote className="h-4 w-4" />
+                        )}
+                        Mark Paid &amp; Send to Boss
+                      </button>
+                    )}
                     <button
                       type="button"
                       disabled={submitting !== null}

@@ -126,6 +126,8 @@ const FORM_LAUNCHER: {
   { type: "official_business", pico: "speed", shortCode: "OB", routeText: "HR First → Boss" },
   { type: "cash_advance", pico: "qa", shortCode: "CA", routeText: "Accounting First → Boss" },
   { type: "liquidation", pico: "dash", shortCode: "LQ", routeText: "Accounting First → Boss" },
+  { type: "purchase_request", pico: "api", shortCode: "PR", routeText: "Accounting First → Boss" },
+  { type: "payment_request", pico: "dash", shortCode: "RFP", routeText: "Accounting First → Boss" },
   { type: "other", pico: "new", shortCode: "HR", routeText: "HR First → Boss" },
 ];
 
@@ -133,7 +135,7 @@ const CAL_KINDS: Record<CalKind, string> = {
   leave: "Leave",
   overtime: "Overtime",
   official_business: "Official Business",
-  finance: "Reimbursement / CA",
+  finance: "Finance / PR / RFP",
   other: "HR / Admin",
 };
 
@@ -221,7 +223,15 @@ function mapReqToCalKind(type: RequestType): CalKind {
   if (type === "leave") return "leave";
   if (type === "overtime") return "overtime";
   if (type === "official_business") return "official_business";
-  if (type === "reimbursement" || type === "cash_advance" || type === "liquidation") return "finance";
+  if (
+    type === "reimbursement" ||
+    type === "cash_advance" ||
+    type === "liquidation" ||
+    type === "purchase_request" ||
+    type === "payment_request"
+  ) {
+    return "finance";
+  }
   return "other";
 }
 
@@ -286,7 +296,8 @@ const STYLE = `
   --fy-shadow:0 1px 2px rgb(13 28 54/.05),0 10px 26px -14px rgb(13 28 54/.12);
   --fy-pop:0 0 0 1px var(--border),0 24px 60px -20px rgb(13 28 54/.32);
   --fy-deep:color-mix(in srgb,var(--fy-950) 76%,#030812);--fy-swirl:rgb(228 213 187/.18);
-  font-family:"Plus Jakarta Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  font-family:var(--font-sans);
+  font-feature-settings:"ss01";
   font-size:15px;line-height:1.45;color:var(--foreground);background:var(--background);
   font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;color-scheme:light;
 }
@@ -876,7 +887,7 @@ function FormActivityBarsCard({
       <p className="sr-only">
         Count of digital forms filed per category. Hatched bars have no submissions yet.
       </p>
-      <ol className="mt-9 grid min-h-[168px] flex-1 grid-cols-6 gap-2 sm:gap-3 xl:min-h-[155px]">
+      <ol className="mt-9 grid min-h-[168px] flex-1 grid-cols-9 gap-1 sm:gap-2 xl:min-h-[155px]">
         {bars.map((bar, i) => (
           <li key={bar.type} className="grid min-w-0 grid-rows-[1fr_auto] gap-2.5">
             <button

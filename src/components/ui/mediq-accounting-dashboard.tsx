@@ -91,13 +91,28 @@ const E_P4: [number, number, number, number] = [0.16, 1, 0.3, 1];
 const E_IN: [number, number, number, number] = [0.4, 0, 1, 1];
 const E_INOUT: [number, number, number, number] = [0.65, 0, 0.35, 1];
 
-const FINANCE_TYPES: RequestType[] = ["reimbursement", "cash_advance", "liquidation"];
-const ALL_ACCT_TYPES: RequestType[] = ["reimbursement", "cash_advance", "liquidation", "overtime"];
+const FINANCE_TYPES: RequestType[] = [
+  "reimbursement",
+  "cash_advance",
+  "liquidation",
+  "purchase_request",
+  "payment_request",
+];
+const ALL_ACCT_TYPES: RequestType[] = [
+  "reimbursement",
+  "cash_advance",
+  "liquidation",
+  "purchase_request",
+  "payment_request",
+  "overtime",
+];
 
 const ACCT_BAR_CATEGORIES: { type: RequestType; shortCode: string }[] = [
   { type: "reimbursement", shortCode: "RB" },
   { type: "cash_advance", shortCode: "CA" },
   { type: "liquidation", shortCode: "LQ" },
+  { type: "purchase_request", shortCode: "PR" },
+  { type: "payment_request", shortCode: "RFP" },
   { type: "overtime", shortCode: "OT" },
 ];
 
@@ -120,7 +135,7 @@ const NAV_GROUPS: { id: string; label: string; items: NavItem[] }[] = [
     label: "Finance & Payroll",
     items: [
       { id: "dashboard", label: "Overview", icon: LayoutDashboard },
-      { id: "claims", label: "Claims & Liquidations", icon: Receipt },
+      { id: "claims", label: "Claims, PR & RFP", icon: Receipt },
       { id: "overtime", label: "Overtime Payroll", icon: Clock },
       { id: "disbursed", label: "Disbursed Ledger", icon: FileSpreadsheet },
       { id: "memos", label: "HR Memos", icon: Megaphone },
@@ -166,7 +181,8 @@ const STYLE = `
   --fy-shadow:0 1px 2px rgb(13 28 54/.05),0 10px 26px -14px rgb(13 28 54/.12);
   --fy-pop:0 0 0 1px var(--border),0 24px 60px -20px rgb(13 28 54/.32);
   --fy-deep:color-mix(in srgb,var(--fy-950) 76%,#030812);--fy-swirl:rgb(228 213 187/.18);
-  font-family:"Plus Jakarta Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  font-family:var(--font-sans);
+  font-feature-settings:"ss01";
   font-size:15px;line-height:1.45;color:var(--foreground);background:var(--background);
   font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;color-scheme:light;
 }
@@ -758,7 +774,7 @@ function FinanceVolumeBarsCard({
           Ledger
         </Chip>
       </div>
-      <ol className="mt-9 grid min-h-[168px] flex-1 grid-cols-3 gap-4 sm:gap-6 xl:min-h-[155px]">
+      <ol className="mt-9 grid min-h-[168px] flex-1 grid-cols-6 gap-2 sm:gap-4 xl:min-h-[155px]">
         {bars.map((bar, i) => (
           <li key={bar.type} className="grid min-w-0 grid-rows-[1fr_auto] gap-2.5">
             <button
@@ -2699,14 +2715,14 @@ export function MediqAccountingDashboard({
                         </div>
                       ) : null}
 
-                      {/* Reimbursements & Cash Advances Datatable */}
-                      <FyCard className="mt-1" label="Reimbursements and Cash Advances">
+                      {/* Finance Claims, PR & RFP Datatable */}
+                      <FyCard className="mt-1" label="Finance Claims, Purchase Requests and Vendor Payments">
                         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                           <div>
-                            <CardTitle>Reimbursements &amp; Cash Advances</CardTitle>
+                            <CardTitle>Claims, Purchase Requests &amp; Vendor Payments</CardTitle>
                             <p className="mt-0.5 text-xs text-muted-foreground">
-                              Inspect Official Receipts, verify claim amounts, record disbursement
-                              reference numbers, or export CSV.
+                              Inspect BIR Official Receipts, vendor quotes (PR), supplier invoices &amp; EWT (RFP),
+                              record disbursement refs, or export CSV.
                             </p>
                           </div>
                         </div>
@@ -2717,11 +2733,11 @@ export function MediqAccountingDashboard({
                           allowCancel={false}
                           onQuickVerify={handleQuickVerify}
                           quickVerifyingId={quickVerifyingId}
-                          csvFilename="mediq-reimbursements-cash-advances.csv"
+                          csvFilename="mediq-finance-claims-pr-rfp.csv"
                           emptyMessage={
                             q
-                              ? `No reimbursement or cash advance forms match "${query.trim()}".`
-                              : "No reimbursement or cash advance forms submitted yet."
+                              ? `No finance, PR, or RFP forms match "${query.trim()}".`
+                              : "No finance, purchase request, or payment request forms submitted yet."
                           }
                           onInspect={onInspect}
                         />
@@ -2730,8 +2746,8 @@ export function MediqAccountingDashboard({
                   ) : view === "claims" ? (
                     <>
                       <ViewHead
-                        title="Reimbursements & CA"
-                        sub="Verify BIR Official Receipts, approve release amounts, and record disbursement reference vouchers."
+                        title="Claims, PR & RFP"
+                        sub="Verify BIR Official Receipts, Purchase Request vendor quotes, Request for Payment EWT & payee bank details."
                         id="fy-h-claims"
                       >
                         <Magnetic className="fy-ghost" onClick={() => go("disbursed")}>

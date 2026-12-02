@@ -123,7 +123,7 @@ export function AuthPage({ portal }: { portal: UserRole }) {
   return (
     <div
       className="flex min-h-[100dvh] flex-col bg-[#060e1c] text-[#f5efe4]"
-      style={{ fontFamily: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif" }}
+      style={{ fontFamily: 'var(--font-sans)' }}
     >
       {/* Slim Quiet Top Bar — Matches Portal Hub Seamlessly */}
       <header className="w-full border-b border-[#203456] bg-[#0b172b]">

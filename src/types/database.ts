@@ -7,6 +7,8 @@ export type RequestType =
   | 'official_business'
   | 'cash_advance'
   | 'liquidation'
+  | 'purchase_request'
+  | 'payment_request'
   | 'other';
 
 export type RequestStatus =
@@ -79,6 +81,22 @@ export interface CashAdvanceBudgetItem {
   amount: number;
 }
 
+export interface PurchaseLineItem {
+  item_name: string;
+  specification?: string;
+  qty: number;
+  unit: string;
+  unit_price: number;
+}
+
+export interface VendorQuoteItem {
+  vendor_name: string;
+  quoted_amount: number;
+  payment_terms?: string;
+  lead_time?: string;
+  recommended?: boolean;
+}
+
 export interface RequestMetadata {
   employee_signature?: string;
   employee_signature_type?: 'drawn' | 'typed';
@@ -132,6 +150,32 @@ export interface RequestMetadata {
   settlement_direction?: 'refund_to_company' | 'reimburse_employee' | 'exact_match';
   refund_method?: string;
   refund_reference?: string;
+
+  // Purchase Request fields (MQ-FIN-04)
+  pr_needed_by_date?: string;
+  pr_delivery_location?: string;
+  pr_budget_status?: 'budgeted' | 'unbudgeted';
+  pr_items?: PurchaseLineItem[];
+  pr_vendor_quotes?: VendorQuoteItem[];
+  pr_preferred_vendor?: string;
+  pr_vendor_justification?: string;
+
+  // Request for Payment fields (MQ-FIN-05)
+  parent_pr_reference?: string;
+  parent_pr_title?: string;
+  rfp_payee_name?: string;
+  rfp_payee_tin?: string;
+  rfp_invoice_no?: string;
+  rfp_invoice_date?: string;
+  rfp_due_date?: string;
+  rfp_gross_amount?: number;
+  rfp_vat_status?: 'vat_inclusive' | 'non_vat' | 'vat_exempt';
+  rfp_ewt_rate?: number;
+  rfp_ewt_amount?: number;
+  rfp_net_payable?: number;
+  rfp_bank_name?: string;
+  rfp_account_name?: string;
+  rfp_account_number?: string;
 
   // Dynamic Other HR / Admin Request fields
   undertime_departure_time?: string;

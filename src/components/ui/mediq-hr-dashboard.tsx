@@ -181,7 +181,8 @@ const STYLE = `
   --fy-shadow:0 1px 2px rgb(13 28 54/.05),0 10px 26px -14px rgb(13 28 54/.12);
   --fy-pop:0 0 0 1px var(--border),0 24px 60px -20px rgb(13 28 54/.32);
   --fy-deep:color-mix(in srgb,var(--fy-950) 76%,#030812);--fy-swirl:rgb(228 213 187/.18);
-  font-family:"Plus Jakarta Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  font-family:var(--font-sans);
+  font-feature-settings:"ss01";
   font-size:15px;line-height:1.45;color:var(--foreground);background:var(--background);
   font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;color-scheme:light;
 }
@@ -1737,7 +1738,13 @@ function TabBar({
             const on = n.id === view;
             const Icon = n.icon;
             const shortLabel =
-              n.id === "queue" ? "Queue" : n.id === "employees" ? "Staff" : "Home";
+              n.id === "queue"
+                ? "Queue"
+                : n.id === "calendar"
+                  ? "Calendar"
+                  : n.id === "employees"
+                    ? "Staff"
+                    : "Home";
             return (
               <li key={n.id}>
                 <button

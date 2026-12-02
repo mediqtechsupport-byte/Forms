@@ -108,7 +108,7 @@ export function InstallAppBanner() {
   return (
     <>
       {canInstall && !dismissed && (
-      <div className="no-print fixed right-3 bottom-3 left-3 z-40 mx-auto max-w-md sm:right-5 sm:bottom-5 sm:left-auto">
+      <div className="no-print fixed right-3 bottom-[calc(84px+env(safe-area-inset-bottom))] left-3 z-40 mx-auto max-w-md sm:right-5 sm:left-auto lg:bottom-5">
         <div className="flex items-center gap-3 rounded-2xl border border-[#283f66] bg-[#0b172b]/95 p-3 text-[#f5efe4] shadow-[0_20px_50px_-12px_rgba(0,0,0,0.65)] backdrop-blur-md">
           <img
             src="./icons/icon-192.png"

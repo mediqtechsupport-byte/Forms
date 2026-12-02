@@ -142,6 +142,8 @@ export function EmployeeFormsDatatable({
     'official_business',
     'cash_advance',
     'liquidation',
+    'purchase_request',
+    'payment_request',
     'other',
   ];
 

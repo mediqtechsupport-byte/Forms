@@ -105,12 +105,30 @@ export const REQUEST_TYPE_META: Record<
     routedTo: 'Accounting First → Boss',
   },
   liquidation: {
-    label: 'Cash Advance Liquidation',
+    label: 'Liquidation Report',
     shortLabel: 'Liquidation',
     formCode: 'MQ-FIN-03',
     colorClass: 'text-teal-800 bg-teal-50 ring-1 ring-teal-200/80',
     bgSoft: 'bg-teal-600',
     description: 'Settle a disbursed cash advance with itemized BIR receipts & refund/excess calc',
+    routedTo: 'Accounting First → Boss',
+  },
+  purchase_request: {
+    label: 'Purchase Request',
+    shortLabel: 'Purchase Req',
+    formCode: 'MQ-FIN-04',
+    colorClass: 'text-blue-800 bg-blue-50 ring-1 ring-blue-200/80',
+    bgSoft: 'bg-blue-600',
+    description: 'Pre-approve equipment, supplies, or vendor purchases with itemized quotes',
+    routedTo: 'Accounting First → Boss',
+  },
+  payment_request: {
+    label: 'Request for Payment',
+    shortLabel: 'Payment Req',
+    formCode: 'MQ-FIN-05',
+    colorClass: 'text-violet-800 bg-violet-50 ring-1 ring-violet-200/80',
+    bgSoft: 'bg-violet-600',
+    description: 'Settle supplier invoices, contractors, booths, or utility bills with BIR EWT',
     routedTo: 'Accounting First → Boss',
   },
   other: {
@@ -294,6 +312,22 @@ export const SUBTYPE_OPTIONS: Record<RequestType, { value: string; label: string
     { value: 'event_liquidation', label: 'Event / Booth / Seminar Liquidation' },
     { value: 'petty_cash_liquidation', label: 'Operational Petty Cash Liquidation' },
   ],
+  purchase_request: [
+    { value: 'office_supplies', label: 'Office Supplies & Consumables' },
+    { value: 'it_equipment', label: 'IT Hardware, Software & Devices' },
+    { value: 'marketing_events', label: 'Marketing Collaterals, Booths & Events' },
+    { value: 'clinical_demo', label: 'Clinical / Surgical Support & Demo Materials' },
+    { value: 'logistics_warehouse', label: 'Warehouse, Cold-Chain & Packaging Supplies' },
+    { value: 'facility_services', label: 'Third-Party Services, Repairs & Facilities' },
+  ],
+  payment_request: [
+    { value: 'supplier_invoice', label: 'Supplier / Vendor Invoice Settlement' },
+    { value: 'service_contractor', label: 'Contractor, Courier & Professional Fees' },
+    { value: 'event_sponsorship', label: 'Medical Conference, Booth & Sponsorship Fee' },
+    { value: 'utilities_rent', label: 'Utilities, Office Rent & Subscriptions' },
+    { value: 'government_regulatory', label: 'FDA, BIR, LGU & Regulatory Fees' },
+    { value: 'other_vendor_payment', label: 'Other External Payee Disbursement' },
+  ],
   other: [
     { value: 'undertime', label: 'Undertime Permit' },
     { value: 'schedule_change', label: 'Work Schedule / WFH Adjustment' },
@@ -358,6 +392,51 @@ export const COE_PURPOSES = [
   'Government / Embassy Requirement',
   'Personal Record',
 ] as const;
+
+export const PR_UNIT_OPTIONS = ['pcs', 'box', 'pack', 'set', 'unit', 'lot', 'bottle', 'service'] as const;
+
+export const PR_PAYMENT_TERMS = [
+  'COD / Cash on Delivery',
+  '50% Downpayment / 50% Upon Delivery',
+  'Net 15 Days',
+  'Net 30 Days',
+  '100% Prepayment / Bank Transfer',
+] as const;
+
+export const RFP_EWT_OPTIONS = [
+  { value: 0, label: '0% — Exempt / No Withholding Tax' },
+  { value: 1, label: '1% — Goods / Regular Supplier (EWT)' },
+  { value: 2, label: '2% — Services / Contractors / Logistics (EWT)' },
+  { value: 5, label: '5% — Office / Venue Rental or Professionals (EWT)' },
+  { value: 10, label: '10% — Professional / Speaker Fees (EWT)' },
+  { value: 15, label: '15% — Corporate Professional Fees (EWT)' },
+] as const;
+
+export interface PurchaseRequestPaymentState {
+  status: 'paid' | 'in_progress' | 'awaiting_rfp';
+  paymentRequest?: FormRequest;
+}
+
+export function getPurchaseRequestPaymentState(
+  prReq: FormRequest,
+  allRequests: FormRequest[]
+): PurchaseRequestPaymentState {
+  const childRfps = allRequests.filter(
+    (r) =>
+      r.request_type === 'payment_request' &&
+      r.parent_request_id === prReq.id &&
+      !['cancelled', 'rejected'].includes(r.status)
+  );
+  const completed = childRfps.find((r) => ['approved', 'paid'].includes(r.status));
+  if (completed) {
+    return { status: 'paid', paymentRequest: completed };
+  }
+  const active = childRfps.find((r) => r.status !== 'draft') ?? childRfps[0];
+  if (active) {
+    return { status: 'in_progress', paymentRequest: active };
+  }
+  return { status: 'awaiting_rfp' };
+}
 
 export function getPayrollCutoffOptions(): string[] {
   const now = new Date();
