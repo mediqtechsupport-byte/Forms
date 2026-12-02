@@ -1379,16 +1379,16 @@ export function NewRequestModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-[#071329]/60 p-0 backdrop-blur-sm sm:items-center sm:p-5"
+      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-[#040812]/78 p-0 pt-4 backdrop-blur-md sm:items-center sm:p-5"
       style={{
         fontFamily: 'var(--font-sans)',
         fontVariantNumeric: 'tabular-nums',
       }}
     >
-      <div className="flex max-h-[95dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-[26px] border border-[#dfd5c5] bg-[#f4efe6] shadow-[0_32px_80px_-16px_rgba(7,19,41,0.55)] sm:max-h-[90dvh] sm:rounded-[28px]">
+      <div className="mq-navy-modal flex max-h-[94dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-[26px] border border-[#dfd5c5] bg-[#f4efe6] shadow-[0_32px_80px_-16px_rgba(3,8,20,0.68)] sm:max-h-[90dvh] sm:rounded-[28px]">
         {/* Executive Dark Navy & Champagne Swirl Header */}
         <div
-          className="relative shrink-0 overflow-hidden px-5 py-5 text-[#f7f2e8] sm:px-6"
+          className="mq-keep-surface relative shrink-0 overflow-hidden px-4 py-4 text-[#f7f2e8] sm:px-6 sm:py-5"
           style={{
             background: 'linear-gradient(135deg, #163362 0%, #071329 100%)',
           }}
@@ -1400,13 +1400,13 @@ export function NewRequestModal({
                 'radial-gradient(85% 90% at 100% 100%, rgba(229, 213, 183, 0.22), transparent 62%)',
             }}
           />
-          <div className="relative z-10 flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3.5">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-[#f5efe4]/14 text-[#f5efe4] ring-1 ring-[#e6d8bf]/30">
+          <div className="relative z-10 flex items-start justify-between gap-2.5 sm:gap-3">
+            <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-3.5">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] bg-[#f5efe4]/14 text-[#f5efe4] ring-1 ring-[#e6d8bf]/30 sm:h-11 sm:w-11 sm:rounded-[14px]">
                 <RequestTypeIcon type={requestType} className="h-5 w-5" />
               </div>
-              <div className="min-w-0">
-                <p className="text-[11px] font-bold tracking-[0.1em] text-[#e6d8bf] uppercase">
+              <div className="min-w-0 flex-1">
+                <p className="text-[10.5px] font-bold leading-snug tracking-[0.09em] text-[#e6d8bf] uppercase sm:text-[11px] sm:tracking-[0.1em]">
                   {formMeta.formCode} ·{' '}
                   {isEditingRevision
                     ? `Revising ${editingRequest?.reference_no} (Rev #${(editingRequest?.revision_count ?? 0) + 1})`
@@ -1414,14 +1414,14 @@ export function NewRequestModal({
                       ? `Editing Draft ${editingRequest?.reference_no}`
                       : `Routed to ${formMeta.routedTo}`}
                 </p>
-                <h2 className="mt-0.5 text-lg font-semibold tracking-[-0.02em] text-[#fdfbf7] sm:text-xl">
+                <h2 className="mt-0.5 truncate text-[17px] font-semibold tracking-[-0.02em] text-[#fdfbf7] sm:text-xl">
                   {isEditingRevision
                     ? `Revise ${formMeta.label}`
                     : isEditingDraft
                       ? `Continue ${formMeta.label} Draft`
                       : `${formMeta.label} Form`}
                 </h2>
-                <p className="mt-0.5 truncate text-xs text-[#dfd0b6]/85">
+                <p className="mt-0.5 truncate text-[11.5px] text-[#dfd0b6]/85 sm:text-xs">
                   {profile.full_name} · {profile.employee_code} · {profile.department}
                 </p>
               </div>
@@ -1429,7 +1429,7 @@ export function NewRequestModal({
             <button
               type="button"
               onClick={onClose}
-              className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full bg-white/10 text-[#f5efe4] transition hover:bg-white/20"
+              className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full bg-white/12 text-[#f5efe4] transition hover:bg-white/20"
               aria-label="Close form modal"
             >
               <X className="h-4.5 w-4.5" />
@@ -1824,7 +1824,7 @@ export function NewRequestModal({
                       <option value="90">90 mins</option>
                     </select>
                   </div>
-                  <div className="col-span-2 flex flex-col justify-center rounded-xl bg-gradient-to-br from-[#163362] to-[#071329] px-3.5 py-2 text-[#f7f2e8] sm:col-span-1">
+                  <div className="flex flex-col justify-center rounded-xl border border-[#a9c8f2]/25 bg-gradient-to-br from-[#163362] to-[#071329] px-3.5 py-2 text-[#f7f2e8]">
                     <span className="text-[10px] font-semibold tracking-wider text-[#e6d8bf] uppercase">
                       Net Payable OT
                     </span>
@@ -3777,37 +3777,43 @@ export function NewRequestModal({
                 Encrypted live sync · Routed to {formMeta.routedTo}
               </span>
             </div>
-            <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
-              <button
-                type="button"
-                onClick={onClose}
-                className="h-10 cursor-pointer rounded-full border-[1.5px] border-[#dfd5c5] bg-[#fdfbf7] px-4 text-xs font-semibold text-[#5c6370] transition hover:border-[#163362] hover:text-[#0d1c36]"
+            <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:items-center sm:justify-end">
+              <div
+                className={`grid gap-2 sm:flex sm:items-center ${
+                  !isEditingRevision ? 'grid-cols-2' : 'grid-cols-1'
+                }`}
               >
-                Cancel
-              </button>
-              {!isEditingRevision && (
                 <button
                   type="button"
-                  disabled={submitting || savingDraft || deletingDraft}
-                  onClick={handleSaveDraft}
-                  className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full border-[1.5px] border-[#163362] bg-[#fdfbf7] px-4 text-xs font-semibold text-[#0d1c36] transition hover:bg-[#ede6d8] disabled:opacity-60"
+                  onClick={onClose}
+                  className="inline-flex h-10 cursor-pointer items-center justify-center whitespace-nowrap rounded-full border-[1.5px] border-[#dfd5c5] bg-[#fdfbf7] px-4 text-xs font-semibold text-[#5c6370] transition hover:border-[#163362] hover:text-[#0d1c36]"
                 >
-                  {savingDraft ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Save className="h-3.5 w-3.5" />
-                  )}
-                  {savingDraft
-                    ? 'Saving...'
-                    : isEditingDraft
-                      ? 'Update Draft'
-                      : 'Save Draft'}
+                  Cancel
                 </button>
-              )}
+                {!isEditingRevision && (
+                  <button
+                    type="button"
+                    disabled={submitting || savingDraft || deletingDraft}
+                    onClick={handleSaveDraft}
+                    className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full border-[1.5px] border-[#163362] bg-[#fdfbf7] px-4 text-xs font-semibold text-[#0d1c36] transition hover:bg-[#ede6d8] disabled:opacity-60"
+                  >
+                    {savingDraft ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Save className="h-3.5 w-3.5" />
+                    )}
+                    {savingDraft
+                      ? 'Saving...'
+                      : isEditingDraft
+                        ? 'Update Draft'
+                        : 'Save Draft'}
+                  </button>
+                )}
+              </div>
               <button
                 type="submit"
                 disabled={submitting || savingDraft || deletingDraft}
-                className="inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-gradient-to-b from-[#163362] to-[#071329] px-5 text-xs font-semibold text-[#f7f2e8] shadow-sm transition hover:from-[#214580] hover:to-[#0d2040] disabled:opacity-60 sm:flex-none"
+                className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full bg-gradient-to-b from-[#163362] to-[#071329] px-5 text-xs font-semibold text-[#f7f2e8] shadow-sm transition hover:from-[#214580] hover:to-[#0d2040] disabled:opacity-60 sm:h-10 sm:w-auto"
               >
                 {submitting ? (
                   <Loader2 className="h-4 w-4 animate-spin" />

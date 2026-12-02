@@ -36,7 +36,7 @@
 }
 
 :root {
-  --background: #060e1c;
+  --background: #050811;
   --foreground: #f5efe4;
   --card: #11213c;
   --card-foreground: #f5efe4;
@@ -124,8 +124,282 @@ body {
   background: #9f927d;
 }
 
-/* Official Digital Form Slip Print Styles */
+/* Official Digital Form Slip & Request Modal Dark Midnight Navy Theme (Screen Only — Print & Light Mode Preserved) */
+@media screen {
+  :root:not(.fy-light) .mq-navy-modal {
+    background: linear-gradient(155deg, #091224 0%, #070e1d 55%, #0c1830 100%) !important;
+    border-color: rgba(169, 200, 242, 0.22) !important;
+    color: #eef3fb !important;
+    color-scheme: dark;
+  }
+
+  /* Primary elevated surfaces inside form & slip modals */
+  :root:not(.fy-light) .mq-navy-modal :is(.bg-white, .bg-\[\#fdfbf7\], .bg-\[\#f1f5fb\]):not(.mq-keep-surface) {
+    background-color: #0e1b33 !important;
+  }
+  :root:not(.fy-light) .mq-navy-modal :is(
+    .bg-\[\#f4efe6\],
+    .bg-\[\#f4efe6\]\/70,
+    .bg-\[\#f4efe6\]\/85,
+    .bg-\[\#f4efe6\]\/60,
+    .bg-\[\#f4efe6\]\/50,
+    .bg-\[\#ede6d8\],
+    .bg-\[\#ede6d8\]\/75,
+    .bg-\[\#ede6d8\]\/90,
+    .bg-\[\#dfd5c5\],
+    .bg-\[\#e1d7c4\],
+    .bg-slate-50,
+    .bg-slate-50\/60,
+    .bg-slate-50\/70,
+    .bg-slate-100
+  ):not(.mq-keep-surface) {
+    background-color: #081225 !important;
+  }
+
+  /* Subtle dark semantic callouts, badges & table headers */
+  :root:not(.fy-light) .mq-navy-modal :is(.bg-orange-50, .bg-orange-50\/95, .bg-orange-50\/90, .bg-orange-100) {
+    background-color: rgba(249, 115, 22, 0.14) !important;
+    border-color: rgba(251, 146, 60, 0.34) !important;
+  }
+  :root:not(.fy-light) .mq-navy-modal :is(.bg-amber-50, .bg-amber-50\/70, .bg-amber-50\/80, .bg-amber-100, .bg-\[\#fbf6ec\]) {
+    background-color: rgba(217, 204, 178, 0.12) !important;
+    border-color: rgba(217, 204, 178, 0.28) !important;
+  }
+  :root:not(.fy-light) .mq-navy-modal :is(.bg-emerald-50, .bg-emerald-50\/80, .bg-emerald-100, .bg-teal-50) {
+    background-color: rgba(16, 185, 129, 0.13) !important;
+    border-color: rgba(52, 211, 153, 0.30) !important;
+  }
+  :root:not(.fy-light) .mq-navy-modal :is(
+    .bg-sky-50,
+    .bg-blue-50,
+    .bg-blue-50\/45,
+    .bg-blue-50\/70,
+    .bg-blue-50\/80,
+    .bg-indigo-50,
+    .bg-cyan-50,
+    .bg-cyan-50\/80
+  ) {
+    background-color: rgba(96, 165, 250, 0.13) !important;
+    border-color: rgba(169, 200, 242, 0.28) !important;
+  }
+  :root:not(.fy-light) .mq-navy-modal :is(.bg-violet-50, .bg-violet-100, .bg-purple-50) {
+    background-color: rgba(139, 92, 246, 0.14) !important;
+    border-color: rgba(167, 139, 250, 0.30) !important;
+  }
+  :root:not(.fy-light) .mq-navy-modal :is(.bg-rose-50, .bg-rose-50\/80, .bg-rose-100, .bg-\[\#fbeaea\]) {
+    background-color: rgba(244, 63, 94, 0.15) !important;
+    border-color: rgba(251, 113, 133, 0.34) !important;
+  }
+
+  /* Borders, rings & table dividers harmonized to obsidian-navy glass */
+  :root:not(.fy-light) .mq-navy-modal :is(
+    .border-\[\#dfd5c5\],
+    .border-\[\#d5c6ac\],
+    .border-\[\#c9bda8\],
+    .border-\[\#c8bba4\],
+    .border-slate-200,
+    .border-slate-100,
+    .border-slate-300,
+    .border-slate-400
+  ):not(.mq-keep-surface) {
+    border-color: rgba(169, 200, 242, 0.16) !important;
+  }
+  :root:not(.fy-light) .mq-navy-modal :is(.divide-slate-100, .divide-slate-200, .divide-\[\#dfd5c5\]) > :not([hidden]) ~ :not([hidden]) {
+    border-color: rgba(169, 200, 242, 0.12) !important;
+  }
+  :root:not(.fy-light) .mq-navy-modal :is(.border-sky-200, .border-blue-200, .border-cyan-200) {
+    border-color: rgba(169, 200, 242, 0.28) !important;
+  }
+  :root:not(.fy-light) .mq-navy-modal :is(.border-emerald-200, .border-emerald-300, .border-teal-200, .border-teal-300) {
+    border-color: rgba(52, 211, 153, 0.30) !important;
+  }
+  :root:not(.fy-light) .mq-navy-modal :is(.border-amber-200, .border-amber-300) {
+    border-color: rgba(217, 204, 178, 0.30) !important;
+  }
+  :root:not(.fy-light) .mq-navy-modal :is(.border-violet-200, .border-violet-300) {
+    border-color: rgba(167, 139, 250, 0.30) !important;
+  }
+  :root:not(.fy-light) .mq-navy-modal :is(.border-rose-200, .border-rose-300, .border-\[\#e8c6c6\], .border-\[\#d49a9a\]) {
+    border-color: rgba(251, 113, 133, 0.34) !important;
+  }
+  :root:not(.fy-light) .mq-navy-modal .border-orange-300 {
+    border-color: rgba(251, 146, 60, 0.36) !important;
+  }
+  :root:not(.fy-light) .mq-navy-modal .border-\[\#0f2344\] {
+    border-color: rgba(169, 200, 242, 0.26) !important;
+  }
+  :root:not(.fy-light) .mq-navy-modal .border-\[\#163362\] {
+    border-color: rgba(169, 200, 242, 0.38) !important;
+  }
+  :root:not(.fy-light) .mq-navy-modal .ring-1 {
+    --tw-ring-color: rgba(169, 200, 242, 0.24) !important;
+  }
+
+  /* Text contrast harmonized to crisp pearl-white & ice-slate */
+  :root:not(.fy-light) .mq-navy-modal :is(
+    .text-\[\#0d1c36\],
+    .text-\[\#0f2344\],
+    .text-\[\#10264a\],
+    .text-slate-900,
+    .text-slate-800
+  ):not(.mq-keep-text) {
+    color: #f3f6fc !important;
+  }
+  :root:not(.fy-light) .mq-navy-modal :is(.text-slate-700, .text-\[\#3f4959\], .text-\[\#4a5568\]):not(.mq-keep-text) {
+    color: #d3e0f2 !important;
+  }
+  :root:not(.fy-light) .mq-navy-modal :is(
+    .text-\[\#5c6370\],
+    .text-\[\#5c5951\],
+    .text-\[\#646159\],
+    .text-\[\#757982\],
+    .text-\[\#88837b\],
+    .text-\[\#8a8478\],
+    .text-slate-600,
+    .text-slate-500,
+    .text-slate-400
+  ):not(.mq-keep-text) {
+    color: #96a8c2 !important;
+  }
+  :root:not(.fy-light) .mq-navy-modal :is(
+    .text-\[\#163362\],
+    .text-sky-700,
+    .text-sky-950,
+    .text-blue-700,
+    .text-blue-800,
+    .text-blue-900,
+    .text-blue-950,
+    .text-indigo-700,
+    .text-indigo-900,
+    .text-cyan-700,
+    .text-cyan-800,
+    .text-cyan-900
+  ) {
+    color: #a9c8f2 !important;
+  }
+  :root:not(.fy-light) .mq-navy-modal :is(.text-violet-700, .text-violet-800, .text-violet-900, .text-violet-950) {
+    color: #c4b5fd !important;
+  }
+  :root:not(.fy-light) .mq-navy-modal :is(
+    .text-amber-600,
+    .text-amber-700,
+    .text-amber-800,
+    .text-amber-900,
+    .text-amber-950,
+    .text-\[\#8a6823\]
+  ) {
+    color: #e6d5b2 !important;
+  }
+  :root:not(.fy-light) .mq-navy-modal :is(.text-orange-800, .text-orange-900, .text-orange-950) {
+    color: #fdba74 !important;
+  }
+  :root:not(.fy-light) .mq-navy-modal :is(
+    .text-emerald-700,
+    .text-emerald-800,
+    .text-emerald-900,
+    .text-emerald-950,
+    .text-teal-800,
+    .text-teal-950
+  ) {
+    color: #6ee7b7 !important;
+  }
+  :root:not(.fy-light) .mq-navy-modal :is(
+    .text-rose-700,
+    .text-rose-800,
+    .text-rose-900,
+    .text-rose-950,
+    .text-\[\#7c1d1d\],
+    .text-\[\#b53636\]
+  ) {
+    color: #fda4af !important;
+  }
+
+  /* Native form inputs inside dark obsidian-navy modals */
+  :root:not(.fy-light) .mq-navy-modal :is(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+    select,
+    textarea
+  ) {
+    background-color: #071022 !important;
+    color: #f3f6fc !important;
+    border-color: rgba(169, 200, 242, 0.22) !important;
+    color-scheme: dark;
+  }
+  :root:not(.fy-light) .mq-navy-modal :is(input, select, textarea)::placeholder {
+    color: #71839e !important;
+  }
+  :root:not(.fy-light) .mq-navy-modal :is(input, select, textarea):focus {
+    border-color: #a9c8f2 !important;
+    box-shadow: 0 0 0 3px rgba(169, 200, 242, 0.16) !important;
+  }
+  :root:not(.fy-light) .mq-navy-modal select option {
+    background-color: #0b162c;
+    color: #f3f6fc;
+  }
+
+  /* Clean matte executive navy active pills, stepper checkmarks & primary buttons */
+  :root:not(.fy-light) .mq-navy-modal :is(
+    button.from-\[\#163362\],
+    button.bg-\[\#163362\],
+    button.bg-\[\#071329\],
+    label.bg-\[\#163362\],
+    span.from-\[\#163362\],
+    div.from-\[\#163362\].rounded-full
+  ) {
+    border: 1px solid rgba(169, 200, 242, 0.24) !important;
+    background: #1b3869 !important;
+    color: #f3f6fc !important;
+    box-shadow: none !important;
+  }
+  :root:not(.fy-light) .mq-navy-modal :is(button, a):is(
+    .hover\:bg-\[\#ede6d8\],
+    .hover\:bg-white,
+    .hover\:bg-slate-50
+  ):hover {
+    background-color: rgba(169, 200, 242, 0.1) !important;
+  }
+  :root:not(.fy-light) .mq-navy-modal :is(button, a):is(.hover\:bg-orange-100):hover {
+    background-color: rgba(249, 115, 22, 0.22) !important;
+  }
+  :root:not(.fy-light) .mq-navy-modal :is(button, a):is(.hover\:bg-rose-50, .hover\:bg-rose-100):hover {
+    background-color: rgba(244, 63, 94, 0.24) !important;
+  }
+  :root:not(.fy-light) .mq-navy-modal div.h-0\.5.bg-\[\#163362\] {
+    background-color: rgba(169, 200, 242, 0.42) !important;
+  }
+  :root:not(.fy-light) .mq-navy-modal .mq-timeline-dot {
+    border-color: #091224 !important;
+    background-color: #a9c8f2 !important;
+  }
+
+  /* Drawn dark-ink signatures invert cleanly to crisp white ink on dark navy cards */
+  :root:not(.fy-light) .mq-navy-modal .mq-sig-ink {
+    filter: invert(1) brightness(1.85);
+  }
+  :root:not(.fy-light) .mq-navy-modal .mq-logo-light {
+    display: none;
+  }
+  :root:not(.fy-light) .mq-navy-modal .mq-logo-dark {
+    display: block;
+  }
+  :root.fy-light .mq-navy-modal .mq-logo-dark {
+    display: none;
+  }
+  :root.fy-light .mq-navy-modal .mq-logo-light {
+    display: block;
+  }
+}
+
 @media print {
+  .mq-logo-dark {
+    display: none !important;
+  }
+  .mq-logo-light {
+    display: block !important;
+  }
+  .mq-sig-ink {
+    filter: none !important;
+  }
   body {
     background: #ffffff !important;
   }

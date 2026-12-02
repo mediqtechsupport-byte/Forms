@@ -193,7 +193,7 @@ export function SignaturePad({
         </div>
       ) : (
         <div className="space-y-2.5">
-          <div className="relative overflow-hidden rounded-[14px] border border-dashed border-[#c9bda8] bg-white">
+          <div className="mq-keep-surface relative overflow-hidden rounded-[14px] border border-dashed border-[#9abceb]/40 bg-[#f1f5fb]">
             <canvas
               ref={canvasRef}
               width={540}
@@ -252,7 +252,7 @@ export function SignatureDisplay({
       <img
         src={signature}
         alt="Digital signature"
-        className="mx-auto max-h-12 object-contain"
+        className="mq-sig-ink mx-auto max-h-12 object-contain"
       />
     );
   }

@@ -22,6 +22,7 @@ import {
   useSpring,
   type Variants,
 } from "motion/react";
+import { AppleNotificationToast } from "./apple-notification-toast";
 import {
   ArrowUpRight,
   CalendarCheck2,
@@ -923,7 +924,7 @@ function FormActivityBarsCard({
             </button>
             <span
               aria-hidden="true"
-              className={`text-center text-xs sm:text-sm ${
+              className={`truncate text-center text-[10px] sm:text-xs ${
                 sel === i ? "font-semibold text-foreground" : "text-[var(--fy-faint)]"
               }`}
             >
@@ -2338,7 +2339,8 @@ export function MediqEmployeeDashboard({
 
   useEffect(() => {
     if (!toastMsg) return;
-    const t = window.setTimeout(() => setToastMsg(null), 2800);
+    const delay = toastMsg.msg.startsWith("New HR Memo:") ? 4500 : 3200;
+    const t = window.setTimeout(() => setToastMsg(null), delay);
     return () => window.clearTimeout(t);
   }, [toastMsg]);
 
@@ -3297,25 +3299,11 @@ export function MediqEmployeeDashboard({
           onSignOut={() => void signOut()}
         />
 
-        <div
-          aria-live="polite"
-          className="pointer-events-none fixed inset-x-0 bottom-[84px] z-[70] flex justify-center px-4 lg:bottom-6"
-        >
-          <AnimatePresence>
-            {toastMsg ? (
-              <motion.p
-                key={toastMsg.id}
-                initial={{ opacity: 0, y: 18, scale: 0.96 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 10, transition: { duration: 0.25, ease: E_IN } }}
-                transition={{ type: "spring", bounce: 0, duration: 0.45 }}
-                className="max-w-full rounded-full bg-[var(--fy-950)] px-[18px] py-3 text-sm font-medium text-[#f1f8f3] shadow-[0_16px_40px_-14px_rgb(13_58_35/0.6)]"
-              >
-                {toastMsg.msg}
-              </motion.p>
-            ) : null}
-          </AnimatePresence>
-        </div>
+        <AppleNotificationToast
+          toast={toastMsg}
+          onDismiss={() => setToastMsg(null)}
+          onAction={() => go("memos")}
+        />
       </div>
     </MotionConfig>
   );

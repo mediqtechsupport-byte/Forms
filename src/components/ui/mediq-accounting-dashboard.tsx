@@ -22,6 +22,7 @@ import {
   useSpring,
   type Variants,
 } from "motion/react";
+import { AppleNotificationToast } from "./apple-notification-toast";
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -774,9 +775,9 @@ function FinanceVolumeBarsCard({
           Ledger
         </Chip>
       </div>
-      <ol className="mt-9 grid min-h-[168px] flex-1 grid-cols-6 gap-2 sm:gap-4 xl:min-h-[155px]">
+      <ol className="mt-9 grid min-h-[168px] flex-1 grid-cols-6 gap-2 sm:gap-3.5 xl:min-h-[155px]">
         {bars.map((bar, i) => (
-          <li key={bar.type} className="grid min-w-0 grid-rows-[1fr_auto] gap-2.5">
+          <li key={bar.type} className="grid min-w-0 grid-rows-[1fr_auto] gap-2">
             <button
               ref={(el) => {
                 barRefs.current[i] = el;
@@ -791,7 +792,7 @@ function FinanceVolumeBarsCard({
                 onSelectCategory(bar.type);
               }}
               style={{ height: `${bar.pct}%` }}
-              className="fy-focus relative mx-auto min-h-10 w-full max-w-[58px] cursor-pointer self-end overflow-hidden rounded-full [-webkit-tap-highlight-color:transparent]"
+              className="fy-focus relative mx-auto min-h-10 w-full max-w-[42px] cursor-pointer self-end overflow-hidden rounded-full sm:max-w-[54px] [-webkit-tap-highlight-color:transparent]"
             >
               <motion.span
                 initial={{ y: "101%" }}
@@ -810,11 +811,12 @@ function FinanceVolumeBarsCard({
             </button>
             <span
               aria-hidden="true"
-              className={`text-center text-xs sm:text-sm ${
+              className={`truncate text-center text-[11px] sm:text-xs ${
                 sel === i ? "font-semibold text-foreground" : "text-[var(--fy-faint)]"
               }`}
             >
-              {bar.label}
+              <span className="sm:hidden">{bar.shortCode}</span>
+              <span className="hidden sm:inline">{bar.label}</span>
             </span>
           </li>
         ))}
@@ -1938,7 +1940,8 @@ export function MediqAccountingDashboard({
 
   useEffect(() => {
     if (!toastMsg) return;
-    const t = window.setTimeout(() => setToastMsg(null), 2800);
+    const delay = toastMsg.msg.startsWith("New HR Memo:") ? 4500 : 3200;
+    const t = window.setTimeout(() => setToastMsg(null), delay);
     return () => window.clearTimeout(t);
   }, [toastMsg]);
 
@@ -2944,25 +2947,11 @@ export function MediqAccountingDashboard({
           onSignOut={() => void signOut()}
         />
 
-        <div
-          aria-live="polite"
-          className="pointer-events-none fixed inset-x-0 bottom-[84px] z-[70] flex justify-center px-4 lg:bottom-6"
-        >
-          <AnimatePresence>
-            {toastMsg ? (
-              <motion.p
-                key={toastMsg.id}
-                initial={{ opacity: 0, y: 18, scale: 0.96 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 10, transition: { duration: 0.25, ease: E_IN } }}
-                transition={{ type: "spring", bounce: 0, duration: 0.45 }}
-                className="max-w-full rounded-full bg-[var(--fy-950)] px-[18px] py-3 text-sm font-medium text-[#f5efe4] shadow-[0_16px_40px_-14px_rgb(13_28_54/0.6)]"
-              >
-                {toastMsg.msg}
-              </motion.p>
-            ) : null}
-          </AnimatePresence>
-        </div>
+        <AppleNotificationToast
+          toast={toastMsg}
+          onDismiss={() => setToastMsg(null)}
+          onAction={() => go("memos")}
+        />
       </div>
     </MotionConfig>
   );

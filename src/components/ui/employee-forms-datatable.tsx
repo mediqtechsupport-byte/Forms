@@ -269,9 +269,9 @@ export function EmployeeFormsDatatable({
 
   return (
     <Card className="gap-0 overflow-hidden pb-0">
-      {/* Datatable-1 Toolbar */}
-      <CardHeader className="gap-0 border-b border-border p-4 sm:p-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      {/* Datatable Toolbar */}
+      <CardHeader className="gap-0 border-b border-border p-3.5 sm:p-5">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
           <div className="flex flex-1 items-center gap-2.5">
             <InputGroup className="w-full sm:max-w-sm">
               <InputGroupAddon align="inline-start">
@@ -282,8 +282,8 @@ export function EmployeeFormsDatatable({
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={
                   showEmployee
-                    ? 'Search employee, ref #, form type, OR #, status...'
-                    : 'Search ref #, form type, subject, OR #, status...'
+                    ? 'Search ref #, employee, or form...'
+                    : 'Search ref #, subject, or form...'
                 }
                 className="text-xs"
               />
@@ -317,11 +317,15 @@ export function EmployeeFormsDatatable({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
             {/* Filter Popover */}
             <Popover>
               <PopoverTrigger asChild>
-                <Button variant="outline" size="sm" className="h-9 gap-1.5 text-xs cursor-pointer">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-9 w-full justify-center gap-1.5 text-xs cursor-pointer sm:w-auto"
+                >
                   <SlidersHorizontal className="size-3.5" />
                   Filter
                   {activeFilterCount > 0 && (
@@ -397,7 +401,7 @@ export function EmployeeFormsDatatable({
               size="sm"
               disabled={filtered.length === 0}
               onClick={handleExport}
-              className="h-9 gap-1.5 text-xs cursor-pointer"
+              className="h-9 w-full justify-center gap-1.5 text-xs cursor-pointer sm:w-auto"
             >
               <Download className="size-3.5" />
               {selectedIds.length > 0 ? `Export (${selectedIds.length})` : 'Export CSV'}
@@ -406,7 +410,7 @@ export function EmployeeFormsDatatable({
         </div>
       </CardHeader>
 
-      {/* Datatable-1 Body */}
+      {/* Datatable Body */}
       <CardContent className="p-0">
         {filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
@@ -420,7 +424,7 @@ export function EmployeeFormsDatatable({
           </div>
         ) : (
           <>
-            {/* Mobile Compact Form Cards (< md) — Same Midnight Navy Format */}
+            {/* Mobile Clean List Rows (< md) */}
             <div className="divide-y divide-border/70 md:hidden">
               {currentItems.map((req) => {
                 const meta = REQUEST_TYPE_META[req.request_type];
@@ -428,173 +432,160 @@ export function EmployeeFormsDatatable({
                 const isOpen = ['pending', 'hr_endorsed', 'accounting_verified'].includes(
                   req.status
                 );
-                const isSelected = selectedIds.includes(req.id);
+                const canBossQuick = Boolean(onQuickApprove && isReadyForBoss(req));
+                const canHrQuick = Boolean(
+                  onQuickEndorse &&
+                    req.hr_status === 'pending' &&
+                    !['rejected', 'cancelled'].includes(req.status) &&
+                    req.boss_status !== 'approved'
+                );
+                const canAcctQuick = Boolean(
+                  onQuickVerify &&
+                    req.accounting_status === 'pending' &&
+                    !['rejected', 'cancelled'].includes(req.status) &&
+                    req.boss_status !== 'approved'
+                );
+                const canCancelRow = Boolean(allowCancel && isOpen && req.boss_status !== 'approved');
+                const hasQuickActions = canBossQuick || canHrQuick || canAcctQuick || canCancelRow;
+                const waitReason = getBossWaitReason(req);
 
                 return (
                   <div
                     key={req.id}
                     onClick={() => onInspect(req)}
-                    className={`cursor-pointer space-y-2.5 p-3.5 transition-colors hover:bg-muted/30 ${
-                      isSelected ? 'bg-muted/40' : ''
-                    }`}
+                    className="cursor-pointer px-3.5 py-3.5 transition-colors active:bg-muted/40 hover:bg-muted/25"
                   >
-                    <div className="flex items-start gap-2.5">
-                      <div
-                        className="pt-1"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <Checkbox
-                          checked={isSelected}
-                          onCheckedChange={() => toggleRowSelection(req.id)}
-                          aria-label={`Select ${req.reference_no}`}
-                        />
+                    <div className="flex items-start gap-3">
+                      <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-muted/60 text-muted-foreground">
+                        <RequestTypeIcon type={req.request_type} className="size-4" />
                       </div>
-                      <Avatar className="size-9 shrink-0 border border-border bg-[var(--fy-soft)]">
-                        <AvatarFallback className="bg-[var(--fy-soft)] text-[var(--fy-text)]">
-                          <RequestTypeIcon type={req.request_type} className="size-4" />
-                        </AvatarFallback>
-                      </Avatar>
+
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <span className="truncate text-sm font-semibold text-foreground">
-                            {req.title}
-                          </span>
-                          {req.priority === 'urgent' && (
-                            <AlertTriangle className="size-3.5 shrink-0 text-[var(--fy-rose)]" />
-                          )}
+                        {/* Row 1: Title + inline status dot & chevron */}
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <span className="truncate text-[13.5px] font-semibold text-foreground">
+                              {req.title}
+                            </span>
+                            {req.priority === 'urgent' && (
+                              <span className="shrink-0 text-[10.5px] font-semibold text-[var(--fy-rose)]">
+                                · Urgent
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <span className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-foreground/90">
+                              <span className={`size-1.5 rounded-full ${statusMeta.dotClass}`} />
+                              {statusMeta.label}
+                            </span>
+                            <ChevronRight className="size-3.5 text-muted-foreground/60" />
+                          </div>
                         </div>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-muted-foreground">
-                          <span className="font-mono font-semibold text-foreground/85">
+
+                        {/* Row 2: Ref · Type · Employee (single clean line, no dangling dot) */}
+                        <p className="mt-0.5 truncate text-[11.5px] text-muted-foreground">
+                          <span className="font-mono font-medium text-foreground/80">
                             {req.reference_no}
                           </span>
-                          <span>·</span>
-                          <span>{meta.shortLabel}</span>
-                          {showEmployee && req.employee?.full_name && (
-                            <>
-                              <span>·</span>
-                              <span className="font-medium text-foreground/85">
-                                {req.employee.full_name}
+                          {' · '}
+                          {meta.shortLabel}
+                          {showEmployee && req.employee?.full_name
+                            ? ` · ${req.employee.full_name}`
+                            : ''}
+                        </p>
+
+                        {/* Row 3: Primary Value / Dates on left · Subtle Filed Date / Lock on right */}
+                        <div className="mt-2 flex items-center justify-between gap-2 text-[12px]">
+                          <div className="min-w-0 truncate">
+                            {req.amount != null ? (
+                              <span className="font-semibold text-emerald-700 [.fy-dark_&]:text-emerald-300">
+                                {formatPHP(req.amount)}
                               </span>
-                            </>
-                          )}
+                            ) : req.total_hours != null ? (
+                              <span className="font-medium text-foreground/90">
+                                {req.total_hours} hrs · {formatDate(req.start_date)}
+                              </span>
+                            ) : (
+                              <span className="font-medium text-foreground/90">
+                                {formatDate(req.start_date)}
+                                {req.end_date && req.end_date !== req.start_date
+                                  ? ` – ${formatDate(req.end_date)}`
+                                  : ''}
+                                {req.total_days != null
+                                  ? ` (${req.total_days} ${Number(req.total_days) === 1 ? 'day' : 'days'})`
+                                  : ''}
+                              </span>
+                            )}
+                          </div>
+                          <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground">
+                            {req.boss_status === 'approved' ? (
+                              <>
+                                <Lock className="size-2.5 opacity-75" />
+                                <span>{formatDate(req.created_at)}</span>
+                              </>
+                            ) : isReadyForBoss(req) ? (
+                              <span className="font-medium text-[var(--fy-text)]">
+                                Ready for Boss
+                              </span>
+                            ) : waitReason ? (
+                              <span className="max-w-[140px] truncate">{waitReason}</span>
+                            ) : (
+                              <span>Filed {formatDate(req.created_at)}</span>
+                            )}
+                          </span>
                         </div>
-                      </div>
-                    </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/60 px-3 py-2 text-xs">
-                      <div className="min-w-0">
-                        {req.amount != null ? (
-                          <span className="font-semibold text-emerald-700 [.fy-dark_&]:text-emerald-300">
-                            {formatPHP(req.amount)}
-                          </span>
-                        ) : req.total_hours != null ? (
-                          <span className="font-semibold text-[var(--fy-text)]">
-                            {req.total_hours} hrs · {formatDate(req.start_date)}
-                          </span>
-                        ) : (
-                          <span className="font-medium text-foreground">
-                            {formatDate(req.start_date)}
-                            {req.end_date && req.end_date !== req.start_date
-                              ? ` – ${formatDate(req.end_date)}`
-                              : ''}
-                            {req.total_days != null
-                              ? ` (${req.total_days} ${Number(req.total_days) === 1 ? 'day' : 'days'})`
-                              : ''}
-                          </span>
-                        )}
-                      </div>
-                      <span className="text-[11px] text-muted-foreground">
-                        Filed {formatDate(req.created_at)}
-                      </span>
-                    </div>
-
-                    <div
-                      className="flex flex-wrap items-center justify-between gap-2"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge
-                          variant="outline"
-                          className={`px-2 py-0.5 text-[11px] font-semibold ${STATUS_BADGE_CLASSES[req.status]}`}
-                        >
-                          {statusMeta.label}
-                        </Badge>
-                        {req.boss_status === 'approved' ? (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-border bg-[var(--fy-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--fy-text)]">
-                            <Lock className="size-2.5" />
-                            Locked · History
-                          </span>
-                        ) : isReadyForBoss(req) ? (
-                          <span className="text-[10.5px] font-semibold text-[var(--fy-text)]">
-                            Ready for Boss
-                          </span>
-                        ) : getBossWaitReason(req) ? (
-                          <span className="text-[10.5px] text-muted-foreground">
-                            {getBossWaitReason(req)}
-                          </span>
-                        ) : null}
-                      </div>
-
-                      <div className="flex items-center gap-1.5">
-                        {onQuickApprove && isReadyForBoss(req) && (
-                          <Button
-                            variant="default"
-                            size="sm"
-                            disabled={quickApprovingId === req.id}
-                            onClick={() => onQuickApprove(req)}
-                            className="h-8 rounded-full px-3 text-[11px] font-semibold cursor-pointer"
+                        {/* Optional Inline Quick Actions (only rendered when actionable) */}
+                        {hasQuickActions && (
+                          <div
+                            className="mt-2.5 flex items-center justify-end gap-2 border-t border-border/50 pt-2.5"
+                            onClick={(e) => e.stopPropagation()}
                           >
-                            {quickApprovingId === req.id ? '...' : 'Approve'}
-                          </Button>
-                        )}
-                        {onQuickEndorse &&
-                          req.hr_status === 'pending' &&
-                          !['rejected', 'cancelled'].includes(req.status) &&
-                          req.boss_status !== 'approved' && (
-                            <Button
-                              variant="default"
-                              size="sm"
-                              disabled={quickEndorsingId === req.id}
-                              onClick={() => onQuickEndorse(req)}
-                              className="h-8 rounded-full px-3 text-[11px] font-semibold cursor-pointer"
-                            >
-                              {quickEndorsingId === req.id ? '...' : 'Send to Boss'}
-                            </Button>
-                          )}
-                        {onQuickVerify &&
-                          req.accounting_status === 'pending' &&
-                          !['rejected', 'cancelled'].includes(req.status) &&
-                          req.boss_status !== 'approved' && (
-                            <Button
-                              variant="default"
-                              size="sm"
-                              disabled={quickVerifyingId === req.id}
-                              onClick={() => onQuickVerify(req)}
-                              className="h-8 rounded-full px-3 text-[11px] font-semibold cursor-pointer"
-                            >
-                              {quickVerifyingId === req.id ? '...' : 'Send to Boss'}
-                            </Button>
-                          )}
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => onInspect(req)}
-                          className="h-8 rounded-full px-3 text-[11px] font-semibold cursor-pointer"
-                        >
-                          <Eye className="size-3.5" />
-                          View
-                        </Button>
-                        {allowCancel && isOpen && req.boss_status !== 'approved' && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            disabled={cancellingId === req.id}
-                            onClick={() => handleCancelRequest(req)}
-                            className="h-8 px-2 text-[11px] text-destructive hover:text-destructive cursor-pointer"
-                            aria-label="Cancel request"
-                          >
-                            <XCircle className="size-3.5" />
-                          </Button>
+                            {canBossQuick && onQuickApprove && (
+                              <Button
+                                variant="default"
+                                size="sm"
+                                disabled={quickApprovingId === req.id}
+                                onClick={() => onQuickApprove(req)}
+                                className="h-7.5 rounded-lg px-3 text-[11.5px] font-semibold cursor-pointer"
+                              >
+                                {quickApprovingId === req.id ? 'Approving...' : 'Approve'}
+                              </Button>
+                            )}
+                            {canHrQuick && onQuickEndorse && (
+                              <Button
+                                variant="default"
+                                size="sm"
+                                disabled={quickEndorsingId === req.id}
+                                onClick={() => onQuickEndorse(req)}
+                                className="h-7.5 rounded-lg px-3 text-[11.5px] font-semibold cursor-pointer"
+                              >
+                                {quickEndorsingId === req.id ? 'Sending...' : 'Send to Boss'}
+                              </Button>
+                            )}
+                            {canAcctQuick && onQuickVerify && (
+                              <Button
+                                variant="default"
+                                size="sm"
+                                disabled={quickVerifyingId === req.id}
+                                onClick={() => onQuickVerify(req)}
+                                className="h-7.5 rounded-lg px-3 text-[11.5px] font-semibold cursor-pointer"
+                              >
+                                {quickVerifyingId === req.id ? 'Sending...' : 'Send to Boss'}
+                              </Button>
+                            )}
+                            {canCancelRow && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                disabled={cancellingId === req.id}
+                                onClick={() => handleCancelRequest(req)}
+                                className="h-7.5 rounded-lg px-2.5 text-[11.5px] text-destructive hover:text-destructive cursor-pointer"
+                              >
+                                Cancel
+                              </Button>
+                            )}
+                          </div>
                         )}
                       </div>
                     </div>
@@ -751,9 +742,9 @@ export function EmployeeFormsDatatable({
                             {statusMeta.label}
                           </Badge>
                           {req.boss_status === 'approved' ? (
-                            <span className="inline-flex items-center gap-1 rounded-full border border-border bg-[var(--fy-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--fy-text)]">
-                              <Lock className="size-2.5" />
-                              Locked · History
+                            <span className="inline-flex items-center gap-1 text-[10.5px] font-medium text-muted-foreground">
+                              <Lock className="size-2.5 opacity-80" />
+                              Locked
                             </span>
                           ) : getBossWaitReason(req) ? (
                             <span className="text-[10px] font-medium text-muted-foreground">

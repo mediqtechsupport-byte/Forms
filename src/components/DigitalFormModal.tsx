@@ -11,7 +11,6 @@ import {
   Clock,
   Paperclip,
   History,
-  AlertTriangle,
   Loader2,
   Check,
   Lock,
@@ -28,6 +27,7 @@ import type { ReviewAction } from '../lib/api';
 import {
   PAYMENT_METHOD_LABELS,
   REQUEST_TYPE_META,
+  STATUS_META,
   formatDate,
   formatDateTime,
   formatPHP,
@@ -39,7 +39,6 @@ import {
 } from '../lib/constants';
 import { useAppData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
-import { RequestTypeBadge, StatusBadge } from './StatusBadges';
 import { SignatureDisplay } from './SignaturePad';
 import type {
   FormRequest,
@@ -335,52 +334,72 @@ export function DigitalFormModal({
     },
   ];
 
+  const showHrSignOff = request.hr_status !== 'not_required';
+  const showAcctSignOff = request.accounting_status !== 'not_required';
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-[#071329]/65 p-0 pt-6 backdrop-blur-sm sm:items-start sm:p-6"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#040812]/78 p-0 pt-4 backdrop-blur-md sm:items-center sm:p-6 print:static print:block print:bg-transparent print:p-0"
       style={{ fontFamily: 'var(--font-sans)' }}
     >
-      <div className="print-slip-container relative my-auto w-full max-w-4xl overflow-hidden rounded-t-[26px] border border-[#dfd5c5] bg-white shadow-[0_28px_70px_rgba(7,19,41,0.34)] sm:rounded-[28px]">
-        {/* Top Modal Utility Bar (Hidden on Print) */}
-        <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-[#dfd5c5] bg-[#f4efe6] px-4 py-3.5 sm:px-6">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full border border-[#dfd5c5] bg-[#fdfbf7] px-2.5 py-0.5 font-mono text-[11px] font-bold tracking-wider text-[#0f2344]">
-              {request.reference_no}
-            </span>
-            <RequestTypeBadge type={request.request_type} />
-            <StatusBadge status={request.status} />
-            {(request.revision_count ?? 0) > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-2.5 py-0.5 text-[11px] font-bold text-orange-800">
-                <RotateCcw className="h-3 w-3" />
-                Rev #{request.revision_count}
+      <div className="print-slip-container mq-navy-modal relative flex max-h-[94dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-[26px] border border-[#dfd5c5] bg-white shadow-[0_28px_70px_rgba(3,8,20,0.68)] sm:max-h-[90dvh] sm:rounded-[28px] print:max-h-none print:overflow-visible print:rounded-none print:border-0 print:shadow-none">
+        {/* Minimal Sticky Top Sheet Header (Hidden on Print) */}
+        <div className="no-print flex shrink-0 items-center justify-between gap-3 border-b border-[#dfd5c5] bg-[#f4efe6] px-4 py-3 sm:px-6">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="truncate font-mono text-[13px] font-semibold tracking-tight text-[#0d1c36]">
+                {request.reference_no}
               </span>
-            )}
-            {isBossLocked && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-b from-[#163362] to-[#071329] px-2.5 py-0.5 text-[11px] font-bold text-[#f7f2e8]">
-                <Lock className="h-3 w-3" />
-                Locked · History
+              <span className="text-[#8a8478]" aria-hidden="true">
+                ·
               </span>
-            )}
-            {request.priority === 'urgent' && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-bold text-rose-700">
-                <AlertTriangle className="h-3 w-3" />
-                URGENT
+              <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-[#0d1c36]">
+                <span className={`h-1.5 w-1.5 rounded-full ${STATUS_META[request.status].dotClass}`} />
+                {STATUS_META[request.status].label}
               </span>
-            )}
+            </div>
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px] font-medium text-[#646159]">
+              <span>{meta.shortLabel}</span>
+              {isBossLocked && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1">
+                    <Lock className="h-2.5 w-2.5" />
+                    Locked
+                  </span>
+                </>
+              )}
+              {request.priority === 'urgent' && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-semibold text-rose-700">Urgent</span>
+                </>
+              )}
+              {(request.revision_count ?? 0) > 0 && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-semibold text-orange-800">
+                    Rev #{request.revision_count}
+                  </span>
+                </>
+              )}
+            </div>
           </div>
-          <div className="flex items-center gap-2">
+
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-b from-[#163362] to-[#071329] px-3.5 py-1.5 text-xs font-semibold text-[#f7f2e8] shadow-[0_4px_12px_rgba(7,19,41,0.22)] transition hover:brightness-110"
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#dfd5c5] bg-[#fdfbf7] px-2.5 text-xs font-medium text-[#0f2344] transition hover:border-[#163362] sm:px-3"
             >
               <Printer className="h-3.5 w-3.5" />
-              Print / Save PDF
+              <span className="sm:hidden">Print</span>
+              <span className="hidden sm:inline">Print PDF</span>
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-[#dfd5c5] bg-[#fdfbf7] text-[#5c5951] transition hover:border-[#163362] hover:text-[#0d1c36]"
+              className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#5c5951] transition hover:bg-[#ede6d8] hover:text-[#0d1c36]"
               aria-label="Close modal"
             >
               <X className="h-4 w-4" />
@@ -388,46 +407,78 @@ export function DigitalFormModal({
           </div>
         </div>
 
-        {/* Official Paperless Digital Document Slip */}
-        <div className="p-5 sm:p-8">
+        {/* Official Paperless Digital Document Slip (Scrollable Body) */}
+        <div className="flex-1 overflow-y-auto p-4 pb-[calc(24px+env(safe-area-inset-bottom))] sm:p-8 print:overflow-visible print:p-0">
           {/* Corporate Letterhead */}
-          <div className="flex flex-col justify-between gap-4 border-b-2 border-[#0f2344] pb-5 sm:flex-row sm:items-center">
-            <div className="flex items-center gap-3.5">
-              <img
-                src="./brand/mediq-logo-official.png"
-                alt="MediQ Pharma"
-                className="h-10 w-auto object-contain"
-              />
-              <div className="border-l border-[#dfd5c5] pl-3.5">
-                <p className="text-[11px] font-bold tracking-widest text-[#163362] uppercase">
+          <div className="border-b-2 border-[#0f2344] pb-4 sm:pb-5">
+            {/* Mobile Row 1: Logo + Status Stamp side-by-side; Desktop: Full horizontal letterhead */}
+            <div className="flex flex-col justify-between gap-3.5 sm:flex-row sm:items-center">
+              <div className="flex items-center justify-between gap-3 sm:justify-start sm:gap-3.5">
+                <div className="shrink-0">
+                  <img
+                    src="./brand/mediq-logo-white.png"
+                    alt="MediQ Pharma"
+                    className="mq-logo-dark h-7 w-auto object-contain sm:h-9"
+                  />
+                  <img
+                    src="./brand/mediq-logo-official.png"
+                    alt="MediQ Pharma"
+                    className="mq-logo-light h-7 w-auto object-contain sm:h-9"
+                  />
+                </div>
+                <div className="hidden border-l border-[#dfd5c5] pl-3.5 sm:block">
+                  <p className="text-[11px] font-bold tracking-widest text-[#163362] uppercase">
+                    Official Paperless Digital Form
+                  </p>
+                  <h2 className="text-xl font-extrabold text-[#0d1c36]">{meta.label}</h2>
+                  <p className="text-xs text-[#646159]">
+                    Form Code:{' '}
+                    <span className="font-mono font-semibold text-[#0f2344]">{meta.formCode}</span> ·
+                    Filed {formatDateTime(request.created_at)}
+                  </p>
+                </div>
+                {/* Mobile Status Stamp aligned opposite Logo */}
+                <div
+                  className={`rounded-xl border-2 px-2.5 py-1 text-center font-mono text-[11px] font-extrabold tracking-widest uppercase sm:hidden ${stampColor}`}
+                >
+                  {request.status.replace('_', ' ')}
+                </div>
+              </div>
+
+              {/* Mobile Title & Form Code Block (Clean full-width row below logo) */}
+              <div className="sm:hidden">
+                <p className="text-[10px] font-bold tracking-[0.12em] text-[#163362] uppercase">
                   Official Paperless Digital Form
                 </p>
-                <h2 className="text-lg font-extrabold text-[#0d1c36] sm:text-xl">{meta.label}</h2>
-                <p className="text-xs text-[#646159]">
-                  Form Code: <span className="font-mono font-semibold text-[#0f2344]">{meta.formCode}</span> ·
+                <h2 className="mt-0.5 text-lg font-extrabold tracking-[-0.02em] text-[#0d1c36]">
+                  {meta.label}
+                </h2>
+                <p className="mt-0.5 text-[11.5px] text-[#646159]">
+                  <span className="font-mono font-semibold text-[#0f2344]">{meta.formCode}</span> ·
                   Filed {formatDateTime(request.created_at)}
                 </p>
               </div>
-            </div>
 
-            <div className="flex flex-col items-start sm:items-end">
-              <div
-                className={`rounded-xl border-2 px-3 py-1 text-center font-mono text-xs font-extrabold tracking-widest uppercase ${stampColor}`}
-              >
-                {request.status.replace('_', ' ')}
+              {/* Desktop Right Stamp + REF */}
+              <div className="hidden flex-col items-end sm:flex">
+                <div
+                  className={`rounded-xl border-2 px-3 py-1 text-center font-mono text-xs font-extrabold tracking-widest uppercase ${stampColor}`}
+                >
+                  {request.status.replace('_', ' ')}
+                </div>
+                <p className="mt-1.5 font-mono text-xs font-semibold text-[#0f2344]">
+                  REF: {request.reference_no}
+                </p>
               </div>
-              <p className="mt-1.5 font-mono text-xs font-semibold text-[#0f2344]">
-                REF: {request.reference_no}
-              </p>
             </div>
           </div>
 
           {/* Visual Approval Progress Pipeline */}
-          <div className="no-print mt-5 rounded-2xl border border-[#dfd5c5] bg-[#f4efe6]/70 px-4 py-3.5">
-            <div className="grid grid-cols-2 gap-3 sm:flex sm:items-center sm:justify-between sm:gap-2">
+          <div className="no-print mt-4 rounded-2xl border border-[#dfd5c5] bg-[#f4efe6]/70 px-3.5 py-3.5 sm:mt-5 sm:px-4">
+            <div className="grid grid-cols-1 gap-3 sm:flex sm:items-center sm:justify-between sm:gap-2">
               {pipelineSteps.map((step, index) => (
                 <div key={step.label} className="flex flex-1 items-center">
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex min-w-0 items-center gap-2.5">
                     <div
                       className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
                         step.state === 'done'
@@ -451,7 +502,7 @@ export function DigitalFormModal({
                     </div>
                     <div className="min-w-0">
                       <p className="text-xs font-bold text-[#0d1c36]">{step.label}</p>
-                      <p className="text-[10px] font-medium text-[#646159] capitalize">
+                      <p className="text-[11px] font-medium text-[#646159] capitalize">
                         {step.sub}
                       </p>
                     </div>
@@ -469,42 +520,50 @@ export function DigitalFormModal({
           </div>
 
           {/* Employee Summary */}
-          <div className="mt-4 grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div>
-              <p className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+          <div className="mt-4 grid grid-cols-2 gap-x-3.5 gap-y-3.5 rounded-xl border border-slate-200 bg-white p-3.5 sm:grid-cols-2 sm:gap-4 sm:p-4 lg:grid-cols-4">
+            <div className="min-w-0">
+              <p className="text-[10.5px] font-semibold tracking-wider text-slate-500 uppercase sm:text-[11px]">
                 Employee Name
               </p>
-              <p className="mt-0.5 text-sm font-bold text-slate-900">
+              <p className="mt-0.5 truncate text-sm font-bold text-slate-900">
                 {request.employee?.full_name ?? 'Employee'}
               </p>
-              <p className="text-xs text-slate-500">{request.employee?.email}</p>
+              <p className="truncate text-[11px] text-slate-500 sm:text-xs">
+                {request.employee?.email}
+              </p>
             </div>
-            <div>
-              <p className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+            <div className="min-w-0">
+              <p className="text-[10.5px] font-semibold tracking-wider text-slate-500 uppercase sm:text-[11px]">
                 Employee ID
               </p>
               <p className="mt-0.5 font-mono text-sm font-bold text-slate-900">
                 {request.employee?.employee_code ?? '—'}
               </p>
-              <p className="text-xs text-slate-500">{request.employee?.position}</p>
+              <p className="truncate text-[11px] text-slate-500 sm:text-xs">
+                {request.employee?.position}
+              </p>
             </div>
-            <div>
-              <p className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+            <div className="min-w-0">
+              <p className="text-[10.5px] font-semibold tracking-wider text-slate-500 uppercase sm:text-[11px]">
                 Department
               </p>
-              <p className="mt-0.5 text-sm font-bold text-slate-900">
+              <p className="mt-0.5 truncate text-sm font-bold text-slate-900">
                 {request.employee?.department ?? '—'}
               </p>
-              <p className="text-xs text-slate-500">Routed: {meta.routedTo}</p>
-            </div>
-            <div>
-              <p className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-                Category / Subtype
+              <p className="truncate text-[11px] text-slate-500 sm:text-xs">
+                Routed: {meta.routedTo}
               </p>
-              <p className="mt-0.5 text-sm font-bold text-slate-900">
+            </div>
+            <div className="min-w-0">
+              <p className="text-[10.5px] font-semibold tracking-wider text-slate-500 uppercase sm:text-[11px]">
+                Category
+              </p>
+              <p className="mt-0.5 truncate text-sm font-bold text-slate-900">
                 {getSubtypeLabel(request.request_type, request.subtype)}
               </p>
-              <p className="text-xs text-slate-500">Priority: {request.priority.toUpperCase()}</p>
+              <p className="text-[11px] text-slate-500 sm:text-xs">
+                Priority: {request.priority.toUpperCase()}
+              </p>
             </div>
           </div>
 
@@ -1832,7 +1891,11 @@ export function DigitalFormModal({
               <p className="mb-2.5 text-xs font-bold tracking-wider text-slate-600 uppercase">
                 Official Digital Sign-Offs
               </p>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div
+                className={`grid grid-cols-1 gap-3 sm:grid-cols-2 print:grid-cols-4 ${
+                  showHrSignOff && showAcctSignOff ? 'lg:grid-cols-4' : 'lg:grid-cols-3'
+                }`}
+              >
                 <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-3.5 text-center">
                   <p className="text-[10px] font-bold tracking-wider text-slate-500 uppercase">
                     Requested By
@@ -1855,7 +1918,11 @@ export function DigitalFormModal({
                   </div>
                 </div>
 
-                <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-3.5 text-center">
+                <div
+                  className={`${
+                    showHrSignOff ? 'flex' : 'hidden print:flex'
+                  } flex-col justify-between rounded-xl border border-slate-200 bg-white p-3.5 text-center`}
+                >
                   <p className="text-[10px] font-bold tracking-wider text-violet-700 uppercase">
                     HR Review
                   </p>
@@ -1918,7 +1985,11 @@ export function DigitalFormModal({
                   </div>
                 </div>
 
-                <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-3.5 text-center">
+                <div
+                  className={`${
+                    showAcctSignOff ? 'flex' : 'hidden print:flex'
+                  } flex-col justify-between rounded-xl border border-slate-200 bg-white p-3.5 text-center`}
+                >
                   <p className="text-[10px] font-bold tracking-wider text-emerald-700 uppercase">
                     Accounting / Finance
                   </p>
@@ -2030,7 +2101,7 @@ export function DigitalFormModal({
               </div>
             </div>
           ) : isBossLocked ? (
-            <div className="no-print mt-6 flex items-start gap-3.5 rounded-[20px] border border-[#163362]/25 bg-gradient-to-br from-[#163362] via-[#0f2344] to-[#071329] p-4 text-[#f5efe4] shadow-[0_12px_28px_rgba(7,19,41,0.2)] sm:p-5">
+            <div className="mq-keep-surface no-print mt-6 flex items-start gap-3.5 rounded-[20px] border border-[#a9c8f2]/25 bg-gradient-to-br from-[#163362] via-[#0f2344] to-[#071329] p-4 text-[#f5efe4] shadow-[0_12px_28px_rgba(7,19,41,0.3)] sm:p-5">
               <span className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#f5efe4]/15 text-[#e6d8bf]">
                 <Lock className="h-5 w-5" />
               </span>
@@ -2109,14 +2180,14 @@ export function DigitalFormModal({
                 </div>
               )}
 
-              <div className="mt-4 flex flex-wrap items-center gap-2.5">
+              <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2.5">
                 {canBossAct && (
                   <>
                     <button
                       type="button"
                       disabled={submitting !== null}
                       onClick={() => handleAction('boss_approve')}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-b from-[#163362] to-[#071329] px-5 py-2.5 text-xs font-bold text-[#f7f2e8] shadow-[0_6px_16px_rgba(7,19,41,0.22)] transition hover:brightness-110 disabled:opacity-60"
+                      className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-gradient-to-b from-[#163362] to-[#071329] px-5 py-2.5 text-xs font-bold text-[#f7f2e8] shadow-[0_6px_16px_rgba(7,19,41,0.22)] transition hover:brightness-110 disabled:opacity-60 sm:w-auto"
                     >
                       {submitting === 'boss_approve' ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
@@ -2125,32 +2196,34 @@ export function DigitalFormModal({
                       )}
                       Final Boss Approve (Lock in History)
                     </button>
-                    <button
-                      type="button"
-                      disabled={submitting !== null}
-                      onClick={() => handleAction('boss_return')}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-orange-300 bg-orange-50 px-4 py-2.5 text-xs font-bold text-orange-800 transition hover:bg-orange-100 disabled:opacity-60"
-                    >
-                      {submitting === 'boss_return' ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <RotateCcw className="h-4 w-4" />
-                      )}
-                      Return for Revision
-                    </button>
-                    <button
-                      type="button"
-                      disabled={submitting !== null}
-                      onClick={() => handleAction('boss_reject')}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-700 transition hover:bg-rose-100 disabled:opacity-60"
-                    >
-                      {submitting === 'boss_reject' ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <XCircle className="h-4 w-4" />
-                      )}
-                      Reject Request
-                    </button>
+                    <div className="grid grid-cols-2 gap-2 sm:contents">
+                      <button
+                        type="button"
+                        disabled={submitting !== null}
+                        onClick={() => handleAction('boss_return')}
+                        className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full border border-orange-300 bg-orange-50 px-4 py-2.5 text-xs font-bold text-orange-800 transition hover:bg-orange-100 disabled:opacity-60"
+                      >
+                        {submitting === 'boss_return' ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <RotateCcw className="h-4 w-4" />
+                        )}
+                        Return for Revision
+                      </button>
+                      <button
+                        type="button"
+                        disabled={submitting !== null}
+                        onClick={() => handleAction('boss_reject')}
+                        className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-700 transition hover:bg-rose-100 disabled:opacity-60"
+                      >
+                        {submitting === 'boss_reject' ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <XCircle className="h-4 w-4" />
+                        )}
+                        Reject Request
+                      </button>
+                    </div>
                   </>
                 )}
 
@@ -2160,7 +2233,7 @@ export function DigitalFormModal({
                       type="button"
                       disabled={submitting !== null}
                       onClick={() => handleAction('hr_endorse')}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-b from-[#163362] to-[#071329] px-5 py-2.5 text-xs font-bold text-[#f7f2e8] shadow-[0_6px_16px_rgba(7,19,41,0.22)] transition hover:brightness-110 disabled:opacity-60"
+                      className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-gradient-to-b from-[#163362] to-[#071329] px-5 py-2.5 text-xs font-bold text-[#f7f2e8] shadow-[0_6px_16px_rgba(7,19,41,0.22)] transition hover:brightness-110 disabled:opacity-60 sm:w-auto"
                     >
                       {submitting === 'hr_endorse' ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
@@ -2169,28 +2242,30 @@ export function DigitalFormModal({
                       )}
                       Approve &amp; Send to Boss
                     </button>
-                    <button
-                      type="button"
-                      disabled={submitting !== null}
-                      onClick={() => handleAction('hr_return')}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-orange-300 bg-orange-50 px-4 py-2.5 text-xs font-bold text-orange-800 transition hover:bg-orange-100 disabled:opacity-60"
-                    >
-                      {submitting === 'hr_return' ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <RotateCcw className="h-4 w-4" />
-                      )}
-                      Return for Revision
-                    </button>
-                    <button
-                      type="button"
-                      disabled={submitting !== null}
-                      onClick={() => handleAction('hr_reject')}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-700 transition hover:bg-rose-100 disabled:opacity-60"
-                    >
-                      <XCircle className="h-4 w-4" />
-                      Reject
-                    </button>
+                    <div className="grid grid-cols-2 gap-2 sm:contents">
+                      <button
+                        type="button"
+                        disabled={submitting !== null}
+                        onClick={() => handleAction('hr_return')}
+                        className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full border border-orange-300 bg-orange-50 px-4 py-2.5 text-xs font-bold text-orange-800 transition hover:bg-orange-100 disabled:opacity-60"
+                      >
+                        {submitting === 'hr_return' ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <RotateCcw className="h-4 w-4" />
+                        )}
+                        Return for Revision
+                      </button>
+                      <button
+                        type="button"
+                        disabled={submitting !== null}
+                        onClick={() => handleAction('hr_reject')}
+                        className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-700 transition hover:bg-rose-100 disabled:opacity-60"
+                      >
+                        <XCircle className="h-4 w-4" />
+                        Reject
+                      </button>
+                    </div>
                   </>
                 )}
 
@@ -2200,7 +2275,7 @@ export function DigitalFormModal({
                       type="button"
                       disabled={submitting !== null}
                       onClick={() => handleAction('accounting_verify')}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-b from-[#163362] to-[#071329] px-5 py-2.5 text-xs font-bold text-[#f7f2e8] shadow-[0_6px_16px_rgba(7,19,41,0.22)] transition hover:brightness-110 disabled:opacity-60"
+                      className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-gradient-to-b from-[#163362] to-[#071329] px-5 py-2.5 text-xs font-bold text-[#f7f2e8] shadow-[0_6px_16px_rgba(7,19,41,0.22)] transition hover:brightness-110 disabled:opacity-60 sm:w-auto"
                     >
                       {submitting === 'accounting_verify' ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
@@ -2214,7 +2289,7 @@ export function DigitalFormModal({
                         type="button"
                         disabled={submitting !== null}
                         onClick={() => handleAction('accounting_pay')}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-[#dfd5c5] bg-[#fdfbf7] px-4 py-2.5 text-xs font-bold text-[#0f2344] transition hover:border-[#163362] hover:bg-white disabled:opacity-60"
+                        className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[#dfd5c5] bg-[#fdfbf7] px-4 py-2.5 text-xs font-bold text-[#0f2344] transition hover:border-[#163362] hover:bg-white disabled:opacity-60 sm:w-auto"
                       >
                         {submitting === 'accounting_pay' ? (
                           <Loader2 className="h-4 w-4 animate-spin" />
@@ -2224,28 +2299,30 @@ export function DigitalFormModal({
                         Mark Paid &amp; Send to Boss
                       </button>
                     )}
-                    <button
-                      type="button"
-                      disabled={submitting !== null}
-                      onClick={() => handleAction('accounting_return')}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-orange-300 bg-orange-50 px-4 py-2.5 text-xs font-bold text-orange-800 transition hover:bg-orange-100 disabled:opacity-60"
-                    >
-                      {submitting === 'accounting_return' ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <RotateCcw className="h-4 w-4" />
-                      )}
-                      Return for Revision
-                    </button>
-                    <button
-                      type="button"
-                      disabled={submitting !== null}
-                      onClick={() => handleAction('accounting_reject')}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-700 transition hover:bg-rose-100 disabled:opacity-60"
-                    >
-                      <XCircle className="h-4 w-4" />
-                      Reject Claim
-                    </button>
+                    <div className="grid grid-cols-2 gap-2 sm:contents">
+                      <button
+                        type="button"
+                        disabled={submitting !== null}
+                        onClick={() => handleAction('accounting_return')}
+                        className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full border border-orange-300 bg-orange-50 px-4 py-2.5 text-xs font-bold text-orange-800 transition hover:bg-orange-100 disabled:opacity-60"
+                      >
+                        {submitting === 'accounting_return' ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <RotateCcw className="h-4 w-4" />
+                        )}
+                        Return for Revision
+                      </button>
+                      <button
+                        type="button"
+                        disabled={submitting !== null}
+                        onClick={() => handleAction('accounting_reject')}
+                        className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-700 transition hover:bg-rose-100 disabled:opacity-60"
+                      >
+                        <XCircle className="h-4 w-4" />
+                        Reject Claim
+                      </button>
+                    </div>
                   </>
                 )}
 
@@ -2254,7 +2331,7 @@ export function DigitalFormModal({
                     type="button"
                     disabled={submitting !== null}
                     onClick={() => handleAction('cancel')}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-rose-300 bg-white px-4 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50 disabled:opacity-60"
+                    className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border border-rose-300 bg-white px-4 py-2.5 text-xs font-bold text-rose-700 transition hover:bg-rose-50 disabled:opacity-60 sm:w-auto"
                   >
                     <XCircle className="h-4 w-4" />
                     Cancel My Request
@@ -2276,7 +2353,7 @@ export function DigitalFormModal({
               <ol className="space-y-2.5 border-l-2 border-[#dfd5c5] pl-4">
                 {logs.map((log) => (
                   <li key={log.id} className="relative text-xs">
-                    <span className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full border-2 border-white bg-[#163362]" />
+                    <span className="mq-timeline-dot absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full border-2 border-white bg-[#163362]" />
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="font-bold text-[#0d1c36]">{log.actor_name}</span>
                       <span className="rounded-full bg-[#ede6d8] px-2 py-0.5 text-[10px] font-bold text-[#0f2344] uppercase">

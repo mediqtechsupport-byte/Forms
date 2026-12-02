@@ -8,6 +8,7 @@ import { canAccessRolePortal } from './lib/api';
 import { NewRequestModal } from './components/NewRequestModal';
 import { DigitalFormModal } from './components/DigitalFormModal';
 import { InstallAppBanner } from './components/InstallAppBanner';
+import { CookieConsentBanner } from './components/CookieConsentBanner';
 import { AuthPage } from './pages/AuthPage';
 import { AcceptInvitePage } from './pages/AcceptInvitePage';
 import { PortalGatewayPage } from './pages/PortalGatewayPage';
@@ -225,6 +226,7 @@ function WorkspaceApp() {
         </>
       )}
 
+      <CookieConsentBanner />
       <InstallAppBanner />
     </>
   );

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Download, MoreVertical, PlusSquare, Share, Smartphone, X } from 'lucide-react';
+import { COOKIE_CONSENT_EVENT, hasSessionCookieConsent } from './CookieConsentBanner';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -121,6 +122,13 @@ export function InstallAppBanner() {
   } = usePwaInstall();
   const location = useLocation();
   const [dismissed, setDismissed] = useState(false);
+  const [cookieDecided, setCookieDecided] = useState<boolean>(hasSessionCookieConsent);
+
+  useEffect(() => {
+    const onCookieUpdated = () => setCookieDecided(hasSessionCookieConsent());
+    window.addEventListener(COOKIE_CONSENT_EVENT, onCookieUpdated);
+    return () => window.removeEventListener(COOKIE_CONSENT_EVENT, onCookieUpdated);
+  }, []);
 
   // Only hide if already opened as an installed full-screen standalone app
   if (!canInstall && !installGuideOpen) {
@@ -138,11 +146,19 @@ export function InstallAppBanner() {
 
   return (
     <>
-      {canInstall && !dismissed && (
+      {canInstall && !dismissed && cookieDecided && (
         <div
           className={`no-print fixed right-3 left-3 z-40 mx-auto max-w-md sm:right-5 sm:left-auto ${bottomOffsetClass}`}
         >
-          <div className="flex items-center gap-2.5 rounded-2xl border border-[#283f66] bg-[#0b172b]/95 p-3 text-[#f5efe4] shadow-[0_20px_50px_-12px_rgba(0,0,0,0.65)] backdrop-blur-md sm:gap-3">
+          <div
+            className="flex items-center gap-2.5 rounded-2xl border border-[#cfe2fc]/28 p-3 text-[#eef3fb] backdrop-blur-md backdrop-saturate-150 sm:gap-3"
+            style={{
+              background:
+                'linear-gradient(142deg, rgba(7, 14, 30, 0.28) 0%, rgba(12, 24, 48, 0.22) 58%, rgba(22, 42, 78, 0.20) 100%)',
+              boxShadow:
+                '0 18px 46px -14px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(226, 239, 255, 0.34)',
+            }}
+          >
             <img
               src="./icons/icon-192.png"
               alt="MediQ Forms"
