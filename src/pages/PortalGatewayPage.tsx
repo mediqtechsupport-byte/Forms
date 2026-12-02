@@ -301,7 +301,7 @@ export function PortalGatewayPage() {
       </main>
 
       {/* Quiet Footer */}
-      <footer className="border-t border-[#203456] px-5 py-4 text-center text-[11.5px] text-[#948e84] sm:px-8">
+      <footer className="border-t border-[#203456] px-5 pt-4 pb-24 text-center text-[11.5px] text-[#948e84] sm:px-8 sm:pb-20">
         MediQ Pharma &amp; Medical Supplies Distribution · Authorized Staff Portal · Role-Isolated
         Access
       </footer>

@@ -18,7 +18,6 @@ import {
   RotateCcw,
   FileCheck2,
   ShoppingCart,
-  CreditCard,
   Star,
 } from 'lucide-react';
 import {
@@ -2716,184 +2715,183 @@ export function NewRequestModal({
 
             {/* ================= 5C. PURCHASE REQUEST (MQ-FIN-04) ================= */}
             {requestType === 'purchase_request' && (
-              <div className={SECTION_CARD}>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className={SECTION_EYEBROW}>
-                    02 · Purchase Requisition &amp; Vendor Quotations
-                  </span>
-                  <div className="inline-flex rounded-full border border-[#dfd5c5] bg-[#f4efe6] p-0.5 text-xs">
-                    {(['budgeted', 'unbudgeted'] as const).map((b) => (
-                      <button
-                        key={b}
-                        type="button"
-                        onClick={() => setPrBudgetStatus(b)}
-                        className={`cursor-pointer rounded-full px-3 py-1 font-semibold transition ${
-                          prBudgetStatus === b
-                            ? b === 'unbudgeted'
-                              ? 'bg-[#b53636] text-[#fdfbf7]'
-                              : 'bg-[#163362] text-[#f7f2e8]'
-                            : 'text-[#5c6370] hover:text-[#0d1c36]'
-                        }`}
-                      >
-                        {b === 'budgeted' ? 'Budgeted Opex' : 'Unbudgeted'}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div>
-                    <label className={LABEL_CLS}>Target Date Needed *</label>
-                    <input
-                      type="date"
-                      required
-                      value={prNeededByDate}
-                      onChange={(e) => setPrNeededByDate(e.target.value)}
-                      className={INPUT_CLS}
-                    />
-                  </div>
-                  <div>
-                    <label className={LABEL_CLS}>Cost Center / Department *</label>
-                    <select
-                      value={costCenter}
-                      onChange={(e) => setCostCenter(e.target.value)}
-                      className={INPUT_CLS}
-                    >
-                      {EXPENSE_COST_CENTERS.map((c) => (
-                        <option key={c} value={c}>
-                          {c}
-                        </option>
+              <>
+                <div className={SECTION_CARD}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className={SECTION_EYEBROW}>02 · Purchase Items &amp; Delivery</span>
+                    <div className="inline-flex rounded-full border border-[#dfd5c5] bg-[#f4efe6] p-0.5 text-xs">
+                      {(['budgeted', 'unbudgeted'] as const).map((b) => (
+                        <button
+                          key={b}
+                          type="button"
+                          onClick={() => setPrBudgetStatus(b)}
+                          className={`cursor-pointer rounded-full px-3 py-1 font-semibold transition ${
+                            prBudgetStatus === b
+                              ? b === 'unbudgeted'
+                                ? 'bg-[#b53636] text-[#fdfbf7]'
+                                : 'bg-[#163362] text-[#f7f2e8]'
+                              : 'text-[#5c6370] hover:text-[#0d1c36]'
+                          }`}
+                        >
+                          {b === 'budgeted' ? 'Budgeted' : 'Unbudgeted'}
+                        </button>
                       ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className={LABEL_CLS}>Delivery Location *</label>
-                    <input
-                      type="text"
-                      required
-                      value={prDeliveryLocation}
-                      onChange={(e) => setPrDeliveryLocation(e.target.value)}
-                      placeholder="e.g., MediQ Main Office / Warehouse"
-                      className={INPUT_CLS}
-                    />
-                  </div>
-                </div>
-
-                {/* Itemized Purchase Line Items */}
-                <div className="space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label className="text-xs font-bold text-[#0d1c36]">
-                      Itemized Items / Services to Purchase *
-                    </label>
-                    <button
-                      type="button"
-                      onClick={addPrItem}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#ede6d8] px-3 py-1 text-xs font-semibold text-[#0d1c36] transition hover:bg-[#e1d7c4]"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      Add Item
-                    </button>
-                  </div>
-
-                  {prItems.map((item, idx) => {
-                    const lineTotal =
-                      Math.round((Number(item.qty) || 0) * (Number(item.unit_price) || 0) * 100) /
-                      100;
-                    return (
-                      <div
-                        key={idx}
-                        className="rounded-2xl border border-[#dfd5c5] bg-[#f4efe6]/75 p-3"
-                      >
-                        <div className="mb-2 flex items-center justify-between">
-                          <span className="text-[11px] font-bold tracking-wider text-[#5c6370] uppercase">
-                            Item #{idx + 1} · Subtotal: {formatPHP(lineTotal)}
-                          </span>
-                          {prItems.length > 1 && (
-                            <button
-                              type="button"
-                              onClick={() => removePrItem(idx)}
-                              className="cursor-pointer rounded-full p-1 text-[#757982] transition hover:bg-[#fbeaea] hover:text-[#b53636]"
-                              aria-label="Remove item"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          )}
-                        </div>
-                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
-                          <input
-                            type="text"
-                            value={item.item_name}
-                            onChange={(e) => updatePrItem(idx, 'item_name', e.target.value)}
-                            placeholder="Item / Service description *"
-                            className={`${COMPACT_INPUT} sm:col-span-4`}
-                          />
-                          <input
-                            type="text"
-                            value={item.specification ?? ''}
-                            onChange={(e) => updatePrItem(idx, 'specification', e.target.value)}
-                            placeholder="Model / spec / size (optional)"
-                            className={`${COMPACT_INPUT} sm:col-span-3`}
-                          />
-                          <input
-                            type="number"
-                            min="1"
-                            step="1"
-                            value={item.qty || ''}
-                            onChange={(e) =>
-                              updatePrItem(idx, 'qty', Math.max(1, parseInt(e.target.value, 10) || 0))
-                            }
-                            placeholder="Qty"
-                            className={`${COMPACT_INPUT} sm:col-span-1`}
-                          />
-                          <select
-                            value={item.unit}
-                            onChange={(e) => updatePrItem(idx, 'unit', e.target.value)}
-                            className={`${COMPACT_INPUT} sm:col-span-2`}
-                          >
-                            {PR_UNIT_OPTIONS.map((u) => (
-                              <option key={u} value={u}>
-                                {u}
-                              </option>
-                            ))}
-                          </select>
-                          <input
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            value={item.unit_price || ''}
-                            onChange={(e) =>
-                              updatePrItem(idx, 'unit_price', parseFloat(e.target.value) || 0)
-                            }
-                            placeholder="Unit ₱"
-                            className={`${COMPACT_INPUT} sm:col-span-2`}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#163362]/20 bg-[#163362] px-4 py-3 text-[#f5efe4]">
-                    <div className="flex items-center gap-2 text-xs">
-                      <ShoppingCart className="h-4 w-4 text-[#d9c7a7]" />
-                      <span className="font-semibold">Total Estimated Purchase Cost</span>
                     </div>
-                    <span className="text-base font-extrabold text-[#f7f2e8]">
-                      {formatPHP(prEstimatedTotal)}
-                    </span>
                   </div>
-                </div>
 
-                {/* Vendor Quotation Canvass (Up to 3 Quotes) */}
-                <div className="space-y-2.5 border-t border-[#dfd5c5] pt-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <div>
-                      <label className="text-xs font-bold text-[#0d1c36]">
-                        Vendor Quotation Canvass (1–3 Suppliers)
-                      </label>
-                      <p className="text-[11px] text-[#5c6370]">
-                        Compare quotes and star your recommended supplier so Accounting &amp; Boss can approve fast.
-                      </p>
+                      <label className={LABEL_CLS}>Date Needed *</label>
+                      <input
+                        type="date"
+                        required
+                        value={prNeededByDate}
+                        onChange={(e) => setPrNeededByDate(e.target.value)}
+                        className={INPUT_CLS}
+                      />
                     </div>
+                    <div>
+                      <label className={LABEL_CLS}>Cost Center *</label>
+                      <select
+                        value={costCenter}
+                        onChange={(e) => setCostCenter(e.target.value)}
+                        className={INPUT_CLS}
+                      >
+                        {EXPENSE_COST_CENTERS.map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className={LABEL_CLS}>Delivery Location *</label>
+                      <input
+                        type="text"
+                        required
+                        value={prDeliveryLocation}
+                        onChange={(e) => setPrDeliveryLocation(e.target.value)}
+                        placeholder="e.g., MediQ Main Office / Warehouse"
+                        className={INPUT_CLS}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Clean 2-Row Spacious Item Cards */}
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label className="text-xs font-bold text-[#0d1c36]">
+                        Items / Services to Purchase *
+                      </label>
+                      <button
+                        type="button"
+                        onClick={addPrItem}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#ede6d8] px-3 py-1 text-xs font-semibold text-[#0d1c36] transition hover:bg-[#e1d7c4]"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        Add Item
+                      </button>
+                    </div>
+
+                    {prItems.map((item, idx) => {
+                      const lineTotal =
+                        Math.round((Number(item.qty) || 0) * (Number(item.unit_price) || 0) * 100) /
+                        100;
+                      return (
+                        <div
+                          key={idx}
+                          className="space-y-2 rounded-2xl border border-[#dfd5c5] bg-[#f4efe6]/75 p-3"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-bold tracking-wider text-[#5c6370] uppercase">
+                              Item #{idx + 1} · {formatPHP(lineTotal)}
+                            </span>
+                            {prItems.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => removePrItem(idx)}
+                                className="cursor-pointer rounded-full p-1 text-[#757982] transition hover:bg-[#fbeaea] hover:text-[#b53636]"
+                                aria-label="Remove item"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                          </div>
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <input
+                              type="text"
+                              value={item.item_name}
+                              onChange={(e) => updatePrItem(idx, 'item_name', e.target.value)}
+                              placeholder="Item / Service description *"
+                              className={COMPACT_INPUT}
+                            />
+                            <input
+                              type="text"
+                              value={item.specification ?? ''}
+                              onChange={(e) => updatePrItem(idx, 'specification', e.target.value)}
+                              placeholder="Model / spec / size (optional)"
+                              className={COMPACT_INPUT}
+                            />
+                          </div>
+                          <div className="grid grid-cols-3 gap-2">
+                            <input
+                              type="number"
+                              min="1"
+                              step="1"
+                              value={item.qty || ''}
+                              onChange={(e) =>
+                                updatePrItem(
+                                  idx,
+                                  'qty',
+                                  Math.max(1, parseInt(e.target.value, 10) || 0)
+                                )
+                              }
+                              placeholder="Qty"
+                              className={COMPACT_INPUT}
+                            />
+                            <select
+                              value={item.unit}
+                              onChange={(e) => updatePrItem(idx, 'unit', e.target.value)}
+                              className={COMPACT_INPUT}
+                            >
+                              {PR_UNIT_OPTIONS.map((u) => (
+                                <option key={u} value={u}>
+                                  {u}
+                                </option>
+                              ))}
+                            </select>
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              value={item.unit_price || ''}
+                              onChange={(e) =>
+                                updatePrItem(idx, 'unit_price', parseFloat(e.target.value) || 0)
+                              }
+                              placeholder="Unit Price ₱"
+                              className={COMPACT_INPUT}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#163362]/20 bg-[#163362] px-4 py-3 text-[#f5efe4]">
+                      <div className="flex items-center gap-2 text-xs">
+                        <ShoppingCart className="h-4 w-4 text-[#d9c7a7]" />
+                        <span className="font-semibold">Total Estimated Cost</span>
+                      </div>
+                      <span className="text-base font-extrabold text-[#f7f2e8]">
+                        {formatPHP(prEstimatedTotal)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Dedicated Card 03 · Vendor Quotation(s) */}
+                <div className={SECTION_CARD}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className={SECTION_EYEBROW}>03 · Preferred Supplier &amp; Quotes</span>
                     {prVendorQuotes.length < 3 && (
                       <button
                         type="button"
@@ -2901,7 +2899,7 @@ export function NewRequestModal({
                         className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#ede6d8] px-3 py-1 text-xs font-semibold text-[#0d1c36] transition hover:bg-[#e1d7c4]"
                       >
                         <Plus className="h-3.5 w-3.5" />
-                        Add Quote ({prVendorQuotes.length}/3)
+                        Compare Quote ({prVendorQuotes.length}/3)
                       </button>
                     )}
                   </div>
@@ -2909,28 +2907,28 @@ export function NewRequestModal({
                   {prVendorQuotes.map((quote, idx) => (
                     <div
                       key={idx}
-                      className={`rounded-2xl border p-3 transition ${
-                        quote.recommended
+                      className={`space-y-2 rounded-2xl border p-3 transition ${
+                        prVendorQuotes.length > 1 && quote.recommended
                           ? 'border-[#163362] bg-[#163362]/[0.04]'
                           : 'border-[#dfd5c5] bg-[#f4efe6]/60'
                       }`}
                     >
-                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                        <button
-                          type="button"
-                          onClick={() => selectRecommendedQuote(idx)}
-                          className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold transition ${
-                            quote.recommended
-                              ? 'bg-[#163362] text-[#f7f2e8]'
-                              : 'border border-[#c8bba4] bg-white text-[#5c6370] hover:border-[#163362] hover:text-[#0d1c36]'
-                          }`}
-                        >
-                          <Star
-                            className={`h-3 w-3 ${quote.recommended ? 'fill-current text-[#d9c7a7]' : ''}`}
-                          />
-                          {quote.recommended ? 'Recommended Supplier' : `Set Quote #${idx + 1} as Recommended`}
-                        </button>
-                        {prVendorQuotes.length > 1 && (
+                      {prVendorQuotes.length > 1 && (
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() => selectRecommendedQuote(idx)}
+                            className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold transition ${
+                              quote.recommended
+                                ? 'bg-[#163362] text-[#f7f2e8]'
+                                : 'border border-[#c8bba4] bg-white text-[#5c6370] hover:border-[#163362] hover:text-[#0d1c36]'
+                            }`}
+                          >
+                            <Star
+                              className={`h-3 w-3 ${quote.recommended ? 'fill-current text-[#d9c7a7]' : ''}`}
+                            />
+                            {quote.recommended ? 'Recommended' : `Choose Quote #${idx + 1}`}
+                          </button>
                           <button
                             type="button"
                             onClick={() => removeVendorQuote(idx)}
@@ -2939,16 +2937,16 @@ export function NewRequestModal({
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
-                        )}
-                      </div>
+                        </div>
+                      )}
 
-                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         <input
                           type="text"
                           value={quote.vendor_name}
                           onChange={(e) => updateVendorQuote(idx, 'vendor_name', e.target.value)}
                           placeholder="Supplier / Vendor Legal Name"
-                          className={`${COMPACT_INPUT} sm:col-span-4`}
+                          className={COMPACT_INPUT}
                         />
                         <input
                           type="number"
@@ -2959,12 +2957,14 @@ export function NewRequestModal({
                             updateVendorQuote(idx, 'quoted_amount', parseFloat(e.target.value) || 0)
                           }
                           placeholder="Quoted Total ₱"
-                          className={`${COMPACT_INPUT} sm:col-span-2`}
+                          className={COMPACT_INPUT}
                         />
+                      </div>
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         <select
                           value={quote.payment_terms || PR_PAYMENT_TERMS[0]}
                           onChange={(e) => updateVendorQuote(idx, 'payment_terms', e.target.value)}
-                          className={`${COMPACT_INPUT} sm:col-span-4`}
+                          className={COMPACT_INPUT}
                         >
                           {PR_PAYMENT_TERMS.map((term) => (
                             <option key={term} value={term}>
@@ -2976,166 +2976,137 @@ export function NewRequestModal({
                           type="text"
                           value={quote.lead_time ?? ''}
                           onChange={(e) => updateVendorQuote(idx, 'lead_time', e.target.value)}
-                          placeholder="Lead time"
-                          className={`${COMPACT_INPUT} sm:col-span-2`}
+                          placeholder="Lead time (e.g., 3–5 days)"
+                          className={COMPACT_INPUT}
                         />
                       </div>
                     </div>
                   ))}
 
-                  <div>
-                    <label className={LABEL_CLS}>
-                      Supplier Selection Justification (Optional — required if not lowest quote)
-                    </label>
-                    <input
-                      type="text"
-                      value={prVendorJustification}
-                      onChange={(e) => setPrVendorJustification(e.target.value)}
-                      placeholder="e.g., Official authorized distributor with 1-year warranty and fastest 2-day delivery"
-                      className={INPUT_CLS}
-                    />
-                  </div>
+                  {prVendorQuotes.length > 1 && (
+                    <div>
+                      <label className={LABEL_CLS}>
+                        Why this supplier? (Optional — required if not lowest quote)
+                      </label>
+                      <input
+                        type="text"
+                        value={prVendorJustification}
+                        onChange={(e) => setPrVendorJustification(e.target.value)}
+                        placeholder="e.g., Authorized distributor with 1-year warranty and fastest delivery"
+                        className={INPUT_CLS}
+                      />
+                    </div>
+                  )}
                 </div>
-              </div>
+              </>
             )}
 
             {/* ================= 5D. REQUEST FOR PAYMENT (MQ-FIN-05) ================= */}
             {requestType === 'payment_request' && (
-              <div className={SECTION_CARD}>
-                <span className={SECTION_EYEBROW}>
-                  02 · Supplier Billing, BIR Withholding Tax &amp; Payee Account
-                </span>
+              <>
+                <div className={SECTION_CARD}>
+                  <span className={SECTION_EYEBROW}>02 · Payee &amp; Supplier Invoice</span>
 
-                {/* Optional Link to Approved Purchase Request (PR-YYYY-####) */}
-                <div className="rounded-2xl border border-[#dfd5c5] bg-[#f4efe6]/85 p-3.5">
-                  <label className={LABEL_CLS}>
-                    Link Approved Purchase Request (Optional — auto-fills vendor &amp; amount)
-                  </label>
-                  <select
-                    value={parentPrId}
-                    onChange={(e) => {
-                      const nextId = e.target.value;
-                      setParentPrId(nextId);
-                      const pr = eligiblePurchaseRequests.find((r) => r.id === nextId);
-                      if (pr) {
-                        const prefVendor =
-                          pr.metadata?.pr_preferred_vendor ||
-                          pr.merchant_name ||
-                          pr.metadata?.pr_vendor_quotes?.find((q) => q.recommended)?.vendor_name ||
-                          '';
-                        if (prefVendor) {
-                          setRfpPayeeName(prefVendor);
-                          if (!rfpAccountName) setRfpAccountName(prefVendor);
-                        }
-                        if (pr.amount != null && pr.amount > 0) {
-                          setRfpGrossAmount(String(pr.amount));
-                        }
-                        if (pr.metadata?.cost_center) setCostCenter(pr.metadata.cost_center);
-                        if (!title.trim()) setTitle(`Payment for ${pr.reference_no} — ${pr.title}`);
-                      }
-                    }}
-                    className={INPUT_CLS}
-                  >
-                    <option value="">
-                      Direct Vendor Billing (No linked Purchase Request)
-                    </option>
-                    {eligiblePurchaseRequests.map((pr) => (
-                      <option key={pr.id} value={pr.id}>
-                        {pr.reference_no} · {pr.title} ({formatPHP(pr.amount)})
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                  {eligiblePurchaseRequests.length > 0 && (
+                    <div>
+                      <label className={LABEL_CLS}>
+                        Link Approved Purchase Request (Optional)
+                      </label>
+                      <select
+                        value={parentPrId}
+                        onChange={(e) => {
+                          const nextId = e.target.value;
+                          setParentPrId(nextId);
+                          const pr = eligiblePurchaseRequests.find((r) => r.id === nextId);
+                          if (pr) {
+                            const prefVendor =
+                              pr.metadata?.pr_preferred_vendor ||
+                              pr.merchant_name ||
+                              pr.metadata?.pr_vendor_quotes?.find((q) => q.recommended)
+                                ?.vendor_name ||
+                              '';
+                            if (prefVendor) {
+                              setRfpPayeeName(prefVendor);
+                              if (!rfpAccountName) setRfpAccountName(prefVendor);
+                            }
+                            if (pr.amount != null && pr.amount > 0) {
+                              setRfpGrossAmount(String(pr.amount));
+                            }
+                            if (pr.metadata?.cost_center) setCostCenter(pr.metadata.cost_center);
+                            if (!title.trim())
+                              setTitle(`Payment for ${pr.reference_no} — ${pr.title}`);
+                          }
+                        }}
+                        className={INPUT_CLS}
+                      >
+                        <option value="">Direct Vendor Billing (No linked PR)</option>
+                        {eligiblePurchaseRequests.map((pr) => (
+                          <option key={pr.id} value={pr.id}>
+                            {pr.reference_no} · {pr.title} ({formatPHP(pr.amount)})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
 
-                {/* Payee & Invoice Details */}
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className={LABEL_CLS}>Official Payee / Supplier Name *</label>
-                    <input
-                      type="text"
-                      required
-                      value={rfpPayeeName}
-                      onChange={(e) => setRfpPayeeName(e.target.value)}
-                      placeholder="e.g., Acme Medical Print & Booths Inc."
-                      className={INPUT_CLS}
-                    />
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className={LABEL_CLS}>Payee / Supplier Legal Name *</label>
+                      <input
+                        type="text"
+                        required
+                        value={rfpPayeeName}
+                        onChange={(e) => setRfpPayeeName(e.target.value)}
+                        placeholder="e.g., Acme Medical Print & Booths Inc."
+                        className={INPUT_CLS}
+                      />
+                    </div>
+                    <div>
+                      <label className={LABEL_CLS}>Payee BIR TIN (Optional · Form 2307)</label>
+                      <input
+                        type="text"
+                        value={rfpPayeeTin}
+                        onChange={(e) => setRfpPayeeTin(e.target.value)}
+                        placeholder="e.g., 009-412-881-00000"
+                        className={INPUT_CLS}
+                      />
+                    </div>
                   </div>
-                  <div>
-                    <label className={LABEL_CLS}>Payee BIR TIN (for Form 2307)</label>
-                    <input
-                      type="text"
-                      value={rfpPayeeTin}
-                      onChange={(e) => setRfpPayeeTin(e.target.value)}
-                      placeholder="e.g., 009-412-881-00000"
-                      className={INPUT_CLS}
-                    />
-                  </div>
-                </div>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-                  <div className="sm:col-span-2">
-                    <label className={LABEL_CLS}>Invoice / Billing / SOA # *</label>
-                    <input
-                      type="text"
-                      required
-                      value={rfpInvoiceNo}
-                      onChange={(e) => setRfpInvoiceNo(e.target.value)}
-                      placeholder="e.g., SI-004821 / SOA-2026-11"
-                      className={INPUT_CLS}
-                    />
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div>
+                      <label className={LABEL_CLS}>Invoice / Billing / SOA # *</label>
+                      <input
+                        type="text"
+                        required
+                        value={rfpInvoiceNo}
+                        onChange={(e) => setRfpInvoiceNo(e.target.value)}
+                        placeholder="e.g., SI-004821"
+                        className={INPUT_CLS}
+                      />
+                    </div>
+                    <div>
+                      <label className={LABEL_CLS}>Invoice Date *</label>
+                      <input
+                        type="date"
+                        required
+                        value={rfpInvoiceDate}
+                        onChange={(e) => setRfpInvoiceDate(e.target.value)}
+                        className={INPUT_CLS}
+                      />
+                    </div>
+                    <div>
+                      <label className={LABEL_CLS}>Payment Due Date *</label>
+                      <input
+                        type="date"
+                        required
+                        value={rfpDueDate}
+                        onChange={(e) => setRfpDueDate(e.target.value)}
+                        className={INPUT_CLS}
+                      />
+                    </div>
                   </div>
-                  <div>
-                    <label className={LABEL_CLS}>Invoice Date *</label>
-                    <input
-                      type="date"
-                      required
-                      value={rfpInvoiceDate}
-                      onChange={(e) => setRfpInvoiceDate(e.target.value)}
-                      className={INPUT_CLS}
-                    />
-                  </div>
-                  <div>
-                    <label className={LABEL_CLS}>Payment Due Date *</label>
-                    <input
-                      type="date"
-                      required
-                      value={rfpDueDate}
-                      onChange={(e) => setRfpDueDate(e.target.value)}
-                      className={INPUT_CLS}
-                    />
-                  </div>
-                </div>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div>
-                    <label className={LABEL_CLS}>Gross Invoice Amount (PHP) *</label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      required
-                      value={rfpGrossAmount}
-                      onChange={(e) => setRfpGrossAmount(e.target.value)}
-                      placeholder="0.00"
-                      className={INPUT_CLS}
-                    />
-                  </div>
-                  <div>
-                    <label className={LABEL_CLS}>VAT Classification</label>
-                    <select
-                      value={rfpVatStatus}
-                      onChange={(e) =>
-                        setRfpVatStatus(
-                          e.target.value as 'vat_inclusive' | 'non_vat' | 'vat_exempt'
-                        )
-                      }
-                      className={INPUT_CLS}
-                    >
-                      <option value="vat_inclusive">VAT-Inclusive (12%)</option>
-                      <option value="non_vat">Non-VAT Registered</option>
-                      <option value="vat_exempt">VAT-Exempt</option>
-                    </select>
-                  </div>
                   <div>
                     <label className={LABEL_CLS}>Cost Center</label>
                     <select
@@ -3152,55 +3123,86 @@ export function NewRequestModal({
                   </div>
                 </div>
 
-                <div>
-                  <label className={LABEL_CLS}>
-                    Expanded Withholding Tax (PH BIR EWT — Form 2307)
-                  </label>
-                  <select
-                    value={rfpEwtRate}
-                    onChange={(e) => setRfpEwtRate(Number(e.target.value) || 0)}
-                    className={INPUT_CLS}
-                  >
-                    {RFP_EWT_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                {/* Dedicated Card 03 · Tax, Net Payable & Payee Bank Account */}
+                <div className={SECTION_CARD}>
+                  <span className={SECTION_EYEBROW}>
+                    03 · Amount, BIR Withholding Tax &amp; Payee Account
+                  </span>
 
-                {/* Live BIR Tax & Net Payable Card */}
-                <div className="grid grid-cols-1 gap-2.5 rounded-2xl border border-[#163362]/20 bg-[#163362] p-4 text-[#f5efe4] sm:grid-cols-3">
-                  <div>
-                    <p className="text-[10px] font-bold tracking-wider text-[#b7c7e2] uppercase">
-                      Gross Billing ({rfpVatStatus === 'vat_inclusive' ? 'VAT Base: ' + formatPHP(rfpTaxBase) : 'No VAT'})
-                    </p>
-                    <p className="mt-1 text-base font-bold">{formatPHP(rfpParsedGross)}</p>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className={LABEL_CLS}>Gross Invoice Amount (PHP) *</label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        required
+                        value={rfpGrossAmount}
+                        onChange={(e) => setRfpGrossAmount(e.target.value)}
+                        placeholder="0.00"
+                        className={INPUT_CLS}
+                      />
+                    </div>
+                    <div>
+                      <label className={LABEL_CLS}>VAT Classification</label>
+                      <select
+                        value={rfpVatStatus}
+                        onChange={(e) =>
+                          setRfpVatStatus(
+                            e.target.value as 'vat_inclusive' | 'non_vat' | 'vat_exempt'
+                          )
+                        }
+                        className={INPUT_CLS}
+                      >
+                        <option value="vat_inclusive">VAT-Inclusive (12%)</option>
+                        <option value="non_vat">Non-VAT Registered</option>
+                        <option value="vat_exempt">VAT-Exempt</option>
+                      </select>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-[10px] font-bold tracking-wider text-[#f5d08a] uppercase">
-                      Less: BIR EWT ({rfpEwtRate}%)
-                    </p>
-                    <p className="mt-1 text-base font-bold text-[#f5d08a]">
-                      − {formatPHP(rfpEwtAmount)}
-                    </p>
-                  </div>
-                  <div className="sm:text-right">
-                    <p className="text-[10px] font-bold tracking-wider text-[#93c5fd] uppercase">
-                      Net Amount Payable
-                    </p>
-                    <p className="mt-1 text-lg font-extrabold text-white">
-                      {formatPHP(rfpNetPayable)}
-                    </p>
-                  </div>
-                </div>
 
-                {/* Payee Disbursement & Bank Account Details */}
-                <div className="space-y-3 border-t border-[#dfd5c5] pt-4">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#0d1c36]">
-                    <CreditCard className="h-4 w-4 text-[#163362]" />
-                    <span>Payee Disbursement &amp; Bank Instructions</span>
+                  <div>
+                    <label className={LABEL_CLS}>Expanded Withholding Tax (BIR EWT)</label>
+                    <select
+                      value={rfpEwtRate}
+                      onChange={(e) => setRfpEwtRate(Number(e.target.value) || 0)}
+                      className={INPUT_CLS}
+                    >
+                      {RFP_EWT_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
                   </div>
+
+                  <div className="grid grid-cols-3 gap-2 rounded-2xl border border-[#163362]/20 bg-[#163362] p-3.5 text-[#f5efe4]">
+                    <div>
+                      <p className="text-[10px] font-bold tracking-wider text-[#b7c7e2] uppercase">
+                        Gross
+                      </p>
+                      <p className="mt-0.5 text-sm font-bold sm:text-base">
+                        {formatPHP(rfpParsedGross)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-bold tracking-wider text-[#f5d08a] uppercase">
+                        Less EWT ({rfpEwtRate}%)
+                      </p>
+                      <p className="mt-0.5 text-sm font-bold text-[#f5d08a] sm:text-base">
+                        − {formatPHP(rfpEwtAmount)}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-[10px] font-bold tracking-wider text-[#93c5fd] uppercase">
+                        Net Payable
+                      </p>
+                      <p className="mt-0.5 text-sm font-extrabold text-white sm:text-base">
+                        {formatPHP(rfpNetPayable)}
+                      </p>
+                    </div>
+                  </div>
+
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
                       <label className={LABEL_CLS}>Payment Mode *</label>
@@ -3210,70 +3212,73 @@ export function NewRequestModal({
                         className={INPUT_CLS}
                       >
                         <option value="bank_transfer">Bank Transfer (InstaPay / PESONet)</option>
-                        <option value="check">Company Check (Crossed / Payee Only)</option>
+                        <option value="check">Company Check</option>
                         <option value="gcash">GCash / Maya E-Wallet</option>
-                        <option value="cash">Petty Cash / Over-the-Counter</option>
+                        <option value="cash">Petty Cash / Counter</option>
                       </select>
                     </div>
-                    <div>
-                      <label className={LABEL_CLS}>
-                        {paymentMethod === 'check'
-                          ? 'Check Handling / Branch'
-                          : paymentMethod === 'gcash'
-                            ? 'E-Wallet Provider'
-                            : 'Bank Name *'}
-                      </label>
-                      <input
-                        type="text"
-                        value={rfpBankName}
-                        onChange={(e) => setRfpBankName(e.target.value)}
-                        placeholder={
-                          paymentMethod === 'check'
-                            ? 'e.g., For pickup at Marikina office / BPI Check'
+                    {paymentMethod !== 'cash' && (
+                      <div>
+                        <label className={LABEL_CLS}>
+                          {paymentMethod === 'check'
+                            ? 'Check Handling / Branch'
                             : paymentMethod === 'gcash'
-                              ? 'e.g., GCash / Maya'
-                              : 'e.g., BDO Unibank / BPI / Metrobank / UnionBank'
-                        }
-                        className={INPUT_CLS}
-                      />
-                    </div>
+                              ? 'E-Wallet Provider'
+                              : 'Bank Name *'}
+                        </label>
+                        <input
+                          type="text"
+                          value={rfpBankName}
+                          onChange={(e) => setRfpBankName(e.target.value)}
+                          placeholder={
+                            paymentMethod === 'check'
+                              ? 'e.g., Pickup at Marikina office'
+                              : paymentMethod === 'gcash'
+                                ? 'e.g., GCash / Maya'
+                                : 'e.g., BDO / BPI / Metrobank'
+                          }
+                          className={INPUT_CLS}
+                        />
+                      </div>
+                    )}
                   </div>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div>
-                      <label className={LABEL_CLS}>
-                        {paymentMethod === 'check' ? 'Check Payable To *' : 'Account Name *'}
-                      </label>
-                      <input
-                        type="text"
-                        value={rfpAccountName}
-                        onChange={(e) => setRfpAccountName(e.target.value)}
-                        placeholder="Exact legal account name on bank / check"
-                        className={INPUT_CLS}
-                      />
+
+                  {paymentMethod !== 'cash' && (
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className={LABEL_CLS}>
+                          {paymentMethod === 'check' ? 'Check Payable To *' : 'Account Name *'}
+                        </label>
+                        <input
+                          type="text"
+                          value={rfpAccountName}
+                          onChange={(e) => setRfpAccountName(e.target.value)}
+                          placeholder="Exact account / payee legal name"
+                          className={INPUT_CLS}
+                        />
+                      </div>
+                      <div>
+                        <label className={LABEL_CLS}>
+                          {paymentMethod === 'check'
+                            ? 'Payee Contact / Ref #'
+                            : paymentMethod === 'gcash'
+                              ? 'Mobile / Wallet # *'
+                              : 'Bank Account # *'}
+                        </label>
+                        <input
+                          type="text"
+                          value={rfpAccountNumber}
+                          onChange={(e) => setRfpAccountNumber(e.target.value)}
+                          placeholder={
+                            paymentMethod === 'gcash' ? 'e.g., 0917-123-4567' : 'e.g., 0041-8821-9034'
+                          }
+                          className={INPUT_CLS}
+                        />
+                      </div>
                     </div>
-                    <div>
-                      <label className={LABEL_CLS}>
-                        {paymentMethod === 'check'
-                          ? 'Payee Contact / Ref #'
-                          : paymentMethod === 'gcash'
-                            ? 'Mobile / Wallet Number *'
-                            : 'Bank Account Number *'}
-                      </label>
-                      <input
-                        type="text"
-                        value={rfpAccountNumber}
-                        onChange={(e) => setRfpAccountNumber(e.target.value)}
-                        placeholder={
-                          paymentMethod === 'gcash'
-                            ? 'e.g., 0917-123-4567'
-                            : 'e.g., 0041-8821-9034'
-                        }
-                        className={INPUT_CLS}
-                      />
-                    </div>
-                  </div>
+                  )}
                 </div>
-              </div>
+              </>
             )}
 
             {/* ================= 6. DYNAMIC OTHER HR / ADMIN REQUESTS ================= */}
@@ -3528,20 +3533,42 @@ export function NewRequestModal({
               </div>
             )}
 
-            {/* Section 03: Reason / Detailed Notes & Supporting Attachments */}
+            {/* Final Section: Form-Specific Notes, Attachments & E-Signature */}
             <div className={SECTION_CARD}>
               <span className={SECTION_EYEBROW}>
-                03 · Justification{!isReceiptForm ? ', Attachments' : ''} &amp; E-Signature
+                {requestType === 'purchase_request' || requestType === 'payment_request' ? '04' : '03'}{' '}
+                ·{' '}
+                {requestType === 'purchase_request'
+                  ? 'Business Justification, Quotes & E-Signature'
+                  : requestType === 'payment_request'
+                    ? 'Billing Remarks, Invoice & E-Signature'
+                    : `Justification${!isReceiptForm ? ', Attachments' : ''} & E-Signature`}
               </span>
 
               <div>
-                <label className={LABEL_CLS}>Reason / Detailed Notes *</label>
+                <label className={LABEL_CLS}>
+                  {requestType === 'purchase_request'
+                    ? 'Business Justification / Purpose *'
+                    : requestType === 'payment_request'
+                      ? 'Payment / Billing Remarks *'
+                      : requestType === 'leave'
+                        ? 'Leave Reason / Notes *'
+                        : requestType === 'overtime'
+                          ? 'Overtime Work Accomplished / Justification *'
+                          : 'Reason / Detailed Notes *'}
+                </label>
                 <textarea
                   rows={3}
                   required
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Write complete details so HR, Boss, or Accounting can approve without follow-up..."
+                  placeholder={
+                    requestType === 'purchase_request'
+                      ? 'Why is this purchase needed and how will it support operations or hospital coverage?'
+                      : requestType === 'payment_request'
+                        ? 'Summarize what this supplier billing covers (e.g., booth setup, monthly utility, delivery fee)...'
+                        : 'Write complete details so reviewers can approve without follow-up...'
+                  }
                   className={`${INPUT_CLS} resize-none`}
                 />
               </div>
@@ -3557,32 +3584,6 @@ export function NewRequestModal({
                         <p className="mt-0.5">
                           Upload a clear photo or PDF of your doctor&apos;s medical certificate to
                           submit this Sick Leave application.
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  {requiresSupplierInvoice && (
-                    <div className="mb-3 flex items-start gap-2.5 rounded-2xl border border-[#c5d4ec] bg-[#eef4fc] px-3.5 py-3 text-xs text-[#0f2344]">
-                      <CreditCard className="mt-0.5 h-4 w-4 shrink-0 text-[#163362]" />
-                      <div>
-                        <p className="font-bold">Supplier Invoice / SOA Required (MQ-FIN-05)</p>
-                        <p className="mt-0.5">
-                          Attach the supplier&apos;s Sales Invoice, Billing Statement, SOA, or BIR
-                          2303 so Accounting can verify payee tax details and release payment.
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  {requestType === 'purchase_request' && (
-                    <div className="mb-3 flex items-start gap-2.5 rounded-2xl border border-[#dfd5c5] bg-[#f4efe6] px-3.5 py-3 text-xs text-[#0f2344]">
-                      <ShoppingCart className="mt-0.5 h-4 w-4 shrink-0 text-[#163362]" />
-                      <div>
-                        <p className="font-bold">Vendor Quotations &amp; Spec Sheets (MQ-FIN-04)</p>
-                        <p className="mt-0.5">
-                          Upload 1–3 vendor price quotes or proposals (PDF or phone photo — auto-compressed
-                          for fast upload).
                         </p>
                       </div>
                     </div>

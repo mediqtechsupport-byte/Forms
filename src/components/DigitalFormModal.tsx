@@ -522,398 +522,557 @@ export function DigitalFormModal({
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 p-4 sm:grid-cols-4">
-              {request.start_date && (
+            {/* Form-Specific Details Grid — Only displays fields belonging to this exact form */}
+            {request.request_type === 'leave' && (
+              <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 p-4 sm:grid-cols-4">
+                {request.start_date && (
+                  <div>
+                    <p className="text-[11px] font-semibold text-slate-500 uppercase">Leave Start</p>
+                    <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                      {formatDate(request.start_date)}
+                    </p>
+                  </div>
+                )}
+                {request.end_date && (
+                  <div>
+                    <p className="text-[11px] font-semibold text-slate-500 uppercase">Leave End</p>
+                    <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                      {formatDate(request.end_date)}
+                    </p>
+                  </div>
+                )}
+                {request.total_days != null && (
+                  <div>
+                    <p className="text-[11px] font-semibold text-slate-500 uppercase">Total Days</p>
+                    <p className="mt-0.5 text-sm font-bold text-sky-700">
+                      {request.total_days} {Number(request.total_days) === 1 ? 'day' : 'days'}
+                      {request.metadata?.half_day ? ` (${request.metadata.half_day_period})` : ''}
+                    </p>
+                  </div>
+                )}
+                {request.metadata?.leave_pay_type && (
+                  <div>
+                    <p className="text-[11px] font-semibold text-slate-500 uppercase">Pay Type</p>
+                    <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                      {request.metadata.leave_pay_type === 'with_pay'
+                        ? 'With Pay'
+                        : 'Without Pay (LWOP)'}
+                    </p>
+                  </div>
+                )}
+                {request.metadata?.return_to_work_date && (
+                  <div>
+                    <p className="text-[11px] font-semibold text-slate-500 uppercase">
+                      Return to Work
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                      {formatDate(request.metadata.return_to_work_date)}
+                    </p>
+                  </div>
+                )}
+                {request.metadata?.cover_person && (
+                  <div className="col-span-2">
+                    <p className="text-[11px] font-semibold text-slate-500 uppercase">
+                      Work Handover / Reliever
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                      {request.metadata.cover_person}
+                    </p>
+                  </div>
+                )}
+                {request.metadata?.contact_during_leave && (
+                  <div>
+                    <p className="text-[11px] font-semibold text-slate-500 uppercase">
+                      Emergency Contact
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                      {request.metadata.contact_during_leave}
+                    </p>
+                  </div>
+                )}
+                {request.metadata?.handover_notes && (
+                  <div className="col-span-2 sm:col-span-4">
+                    <p className="text-[11px] font-semibold text-slate-500 uppercase">
+                      Surgical Cases / Work Handover Checklist
+                    </p>
+                    <p className="mt-0.5 text-sm font-medium text-slate-800">
+                      {request.metadata.handover_notes}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {request.request_type === 'overtime' && (
+              <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 p-4 sm:grid-cols-4">
+                {request.start_date && (
+                  <div>
+                    <p className="text-[11px] font-semibold text-slate-500 uppercase">
+                      Overtime Date
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                      {formatDate(request.start_date)}
+                    </p>
+                  </div>
+                )}
+                {request.start_time && request.end_time && (
+                  <div>
+                    <p className="text-[11px] font-semibold text-slate-500 uppercase">
+                      Time Window
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                      {request.start_time.slice(0, 5)} – {request.end_time.slice(0, 5)}
+                    </p>
+                  </div>
+                )}
+                {request.total_hours != null && (
+                  <div>
+                    <p className="text-[11px] font-semibold text-slate-500 uppercase">
+                      Net OT Hours
+                    </p>
+                    <p className="mt-0.5 text-sm font-bold text-indigo-700">
+                      {request.total_hours} hrs
+                    </p>
+                  </div>
+                )}
+                {request.metadata?.ot_filing_mode && (
+                  <div>
+                    <p className="text-[11px] font-semibold text-slate-500 uppercase">OT Filing</p>
+                    <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                      {request.metadata.ot_filing_mode === 'pre_approval'
+                        ? 'Pre-Approval'
+                        : 'Rendered (Post-OT)'}
+                    </p>
+                  </div>
+                )}
+                {request.metadata?.dole_rate_label && (
+                  <div>
+                    <p className="text-[11px] font-semibold text-indigo-700 uppercase">
+                      PH DOLE Rate
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold text-indigo-900">
+                      {request.metadata.dole_rate_label}
+                    </p>
+                  </div>
+                )}
+                {request.metadata?.payroll_cutoff && (
+                  <div>
+                    <p className="text-[11px] font-semibold text-slate-500 uppercase">
+                      Payroll Cutoff
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                      {request.metadata.payroll_cutoff}
+                    </p>
+                  </div>
+                )}
+                {request.metadata?.break_minutes != null && Number(request.metadata.break_minutes) > 0 && (
+                  <div>
+                    <p className="text-[11px] font-semibold text-slate-500 uppercase">
+                      Break Deducted
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                      {request.metadata.break_minutes} mins
+                    </p>
+                  </div>
+                )}
+                {request.metadata?.deliverable_ref && (
+                  <div className="col-span-2">
+                    <p className="text-[11px] font-semibold text-slate-500 uppercase">
+                      Deliverable / Reference #
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                      {request.metadata.deliverable_ref}
+                    </p>
+                  </div>
+                )}
+                {request.disbursement_reference && (
+                  <div className="col-span-2">
+                    <p className="text-[11px] font-semibold text-emerald-700 uppercase">
+                      Payroll Ref #
+                    </p>
+                    <p className="mt-0.5 font-mono text-sm font-bold text-emerald-800">
+                      {request.disbursement_reference}
+                      {request.paid_at ? ` (${formatDate(request.paid_at)})` : ''}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {request.request_type === 'reimbursement' && (
+              <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 p-4 sm:grid-cols-4">
                 <div>
-                  <p className="text-[11px] font-semibold text-slate-500 uppercase">Start Date</p>
-                  <p className="mt-0.5 text-sm font-semibold text-slate-900">
-                    {formatDate(request.start_date)}
-                  </p>
-                </div>
-              )}
-              {request.end_date && (
-                <div>
-                  <p className="text-[11px] font-semibold text-slate-500 uppercase">End Date</p>
-                  <p className="mt-0.5 text-sm font-semibold text-slate-900">
-                    {formatDate(request.end_date)}
-                  </p>
-                </div>
-              )}
-              {request.total_days != null && (
-                <div>
-                  <p className="text-[11px] font-semibold text-slate-500 uppercase">Total Days</p>
-                  <p className="mt-0.5 text-sm font-bold text-sky-700">
-                    {request.total_days} {Number(request.total_days) === 1 ? 'day' : 'days'}
-                    {request.metadata?.half_day ? ` (${request.metadata.half_day_period})` : ''}
-                  </p>
-                </div>
-              )}
-              {request.start_time && request.end_time && (
-                <div>
-                  <p className="text-[11px] font-semibold text-slate-500 uppercase">Time Window</p>
-                  <p className="mt-0.5 text-sm font-semibold text-slate-900">
-                    {request.start_time.slice(0, 5)} – {request.end_time.slice(0, 5)}
-                  </p>
-                </div>
-              )}
-              {request.total_hours != null && (
-                <div>
-                  <p className="text-[11px] font-semibold text-slate-500 uppercase">Total Hours</p>
-                  <p className="mt-0.5 text-sm font-bold text-indigo-700">
-                    {request.total_hours} hrs
-                  </p>
-                </div>
-              )}
-              {request.destination && (
-                <div className="col-span-2">
                   <p className="text-[11px] font-semibold text-slate-500 uppercase">
-                    Destination / Location
+                    Total Claimed
                   </p>
-                  <p className="mt-0.5 text-sm font-semibold text-slate-900">
-                    {request.destination}
-                  </p>
-                </div>
-              )}
-              {request.client_or_hospital && (
-                <div className="col-span-2">
-                  <p className="text-[11px] font-semibold text-slate-500 uppercase">
-                    Client / Hospital / Account
-                  </p>
-                  <p className="mt-0.5 text-sm font-semibold text-slate-900">
-                    {request.client_or_hospital}
-                  </p>
-                </div>
-              )}
-              {request.amount != null && (
-                <div>
-                  <p className="text-[11px] font-semibold text-slate-500 uppercase">Total Amount</p>
                   <p className="mt-0.5 text-base font-extrabold text-emerald-700">
                     {formatPHP(request.amount)}
                   </p>
                 </div>
-              )}
-              {request.expense_date && (
-                <div>
-                  <p className="text-[11px] font-semibold text-slate-500 uppercase">Expense Date</p>
-                  <p className="mt-0.5 text-sm font-semibold text-slate-900">
-                    {formatDate(request.expense_date)}
-                  </p>
-                </div>
-              )}
-              {request.merchant_name && (
-                <div>
-                  <p className="text-[11px] font-semibold text-slate-500 uppercase">
-                    Vendor / Merchant
-                  </p>
-                  <p className="mt-0.5 text-sm font-semibold text-slate-900">
-                    {request.merchant_name}
-                  </p>
-                </div>
-              )}
-              {request.receipt_or_number && (
-                <div>
-                  <p className="text-[11px] font-semibold text-slate-500 uppercase">
-                    Official Receipt / SI #
-                  </p>
-                  <p className="mt-0.5 font-mono text-sm font-semibold text-slate-900">
-                    {request.receipt_or_number}
-                  </p>
-                </div>
-              )}
-              {request.payment_method && (
-                <div>
-                  <p className="text-[11px] font-semibold text-slate-500 uppercase">
-                    Preferred Payout
-                  </p>
-                  <p className="mt-0.5 text-sm font-semibold text-slate-900">
-                    {PAYMENT_METHOD_LABELS[request.payment_method] ?? request.payment_method}
-                  </p>
-                </div>
-              )}
-              {request.metadata?.bank_or_gcash_details && (
-                <div className="col-span-2">
-                  <p className="text-[11px] font-semibold text-slate-500 uppercase">
-                    Bank / GCash Payout Details
-                  </p>
-                  <p className="mt-0.5 text-sm font-semibold text-slate-900">
-                    {request.metadata.bank_or_gcash_details}
-                  </p>
-                </div>
-              )}
-              {request.metadata?.cover_person && (
-                <div className="col-span-2">
-                  <p className="text-[11px] font-semibold text-slate-500 uppercase">
-                    Work Handover / Reliever
-                  </p>
-                  <p className="mt-0.5 text-sm font-semibold text-slate-900">
-                    {request.metadata.cover_person}
-                  </p>
-                </div>
-              )}
-              {request.metadata?.contact_during_leave && (
-                <div className="col-span-2">
-                  <p className="text-[11px] font-semibold text-slate-500 uppercase">
-                    Emergency Contact While Away
-                  </p>
-                  <p className="mt-0.5 text-sm font-semibold text-slate-900">
-                    {request.metadata.contact_during_leave}
-                  </p>
-                </div>
-              )}
-              {request.metadata?.liquidation_date && (
-                <div>
-                  <p className="text-[11px] font-semibold text-slate-500 uppercase">
-                    Target Liquidation Date
-                  </p>
-                  <p className="mt-0.5 text-sm font-semibold text-slate-900">
-                    {formatDate(request.metadata.liquidation_date)}
-                  </p>
-                </div>
-              )}
-              {request.metadata?.leave_pay_type && (
-                <div>
-                  <p className="text-[11px] font-semibold text-slate-500 uppercase">Pay Type</p>
-                  <p className="mt-0.5 text-sm font-semibold text-slate-900">
-                    {request.metadata.leave_pay_type === 'with_pay'
-                      ? 'With Pay'
-                      : 'Without Pay (LWOP)'}
-                  </p>
-                </div>
-              )}
-              {request.metadata?.return_to_work_date && (
-                <div>
-                  <p className="text-[11px] font-semibold text-slate-500 uppercase">
-                    Return to Work
-                  </p>
-                  <p className="mt-0.5 text-sm font-semibold text-slate-900">
-                    {formatDate(request.metadata.return_to_work_date)}
-                  </p>
-                </div>
-              )}
-              {request.metadata?.ot_filing_mode && (
-                <div>
-                  <p className="text-[11px] font-semibold text-slate-500 uppercase">OT Filing</p>
-                  <p className="mt-0.5 text-sm font-semibold text-slate-900">
-                    {request.metadata.ot_filing_mode === 'pre_approval'
-                      ? 'Pre-Approval'
-                      : 'Rendered (Post-OT)'}
-                  </p>
-                </div>
-              )}
-              {request.metadata?.break_minutes != null && Number(request.metadata.break_minutes) > 0 && (
-                <div>
-                  <p className="text-[11px] font-semibold text-slate-500 uppercase">
-                    Break Deducted
-                  </p>
-                  <p className="mt-0.5 text-sm font-semibold text-slate-900">
-                    {request.metadata.break_minutes} mins
-                    {request.metadata.gross_hours ? ` (Gross ${request.metadata.gross_hours}h)` : ''}
-                  </p>
-                </div>
-              )}
-              {request.metadata?.dole_rate_label && (
-                <div className="col-span-2">
-                  <p className="text-[11px] font-semibold text-indigo-700 uppercase">
-                    PH DOLE Rate Classification
-                  </p>
-                  <p className="mt-0.5 text-sm font-semibold text-indigo-900">
-                    {request.metadata.dole_rate_label}
-                  </p>
-                </div>
-              )}
-              {request.metadata?.payroll_cutoff && (
-                <div>
-                  <p className="text-[11px] font-semibold text-slate-500 uppercase">
-                    Payroll Cutoff
-                  </p>
-                  <p className="mt-0.5 text-sm font-semibold text-slate-900">
-                    {request.metadata.payroll_cutoff}
-                  </p>
-                </div>
-              )}
-              {request.metadata?.deliverable_ref && (
-                <div className="col-span-2">
-                  <p className="text-[11px] font-semibold text-slate-500 uppercase">
-                    Deliverable / Reference #
-                  </p>
-                  <p className="mt-0.5 text-sm font-semibold text-slate-900">
-                    {request.metadata.deliverable_ref}
-                  </p>
-                </div>
-              )}
-              {request.metadata?.cost_center && (
-                <div className="col-span-2">
-                  <p className="text-[11px] font-semibold text-slate-500 uppercase">
-                    Cost Center / Charge-To
-                  </p>
-                  <p className="mt-0.5 text-sm font-semibold text-slate-900">
-                    {request.metadata.cost_center}
-                  </p>
-                </div>
-              )}
-              {request.metadata?.dtr_attendance_credit && (
-                <div className="col-span-2">
-                  <p className="text-[11px] font-semibold text-cyan-700 uppercase">
-                    HR DTR Attendance Credit
-                  </p>
-                  <p className="mt-0.5 text-sm font-semibold text-slate-900">
-                    {request.metadata.dtr_attendance_credit === 'full_day_ob'
-                      ? 'Full Workday OB (No Biometric Punch Needed)'
-                      : 'Partial Day OB (Office Punch Required)'}
-                  </p>
-                </div>
-              )}
-              {request.metadata?.transportation_mode && (
-                <div className="col-span-2">
-                  <p className="text-[11px] font-semibold text-slate-500 uppercase">
-                    Transportation
-                  </p>
-                  <p className="mt-0.5 text-sm font-semibold text-slate-900">
-                    {request.metadata.transportation_mode}
-                    {request.metadata.vehicle_plate_no
-                      ? ` · Plate: ${request.metadata.vehicle_plate_no}`
-                      : ''}
-                  </p>
-                </div>
-              )}
-              {request.metadata?.handover_notes && (
-                <div className="col-span-2 sm:col-span-4">
-                  <p className="text-[11px] font-semibold text-slate-500 uppercase">
-                    Surgical Cases / Work Handover Checklist
-                  </p>
-                  <p className="mt-0.5 text-sm font-medium text-slate-800">
-                    {request.metadata.handover_notes}
-                  </p>
-                </div>
-              )}
-              {request.metadata?.coe_purpose && (
-                <>
+                {request.metadata?.cost_center && (
                   <div>
                     <p className="text-[11px] font-semibold text-slate-500 uppercase">
-                      COE Purpose
+                      Cost Center
                     </p>
                     <p className="mt-0.5 text-sm font-semibold text-slate-900">
-                      {request.metadata.coe_purpose}
+                      {request.metadata.cost_center}
                     </p>
                   </div>
+                )}
+                {request.metadata?.charge_to_account && (
                   <div>
                     <p className="text-[11px] font-semibold text-slate-500 uppercase">
-                      Include Salary
+                      Hospital / Account
                     </p>
                     <p className="mt-0.5 text-sm font-semibold text-slate-900">
-                      {request.metadata.coe_with_compensation ? 'Yes (With Compensation)' : 'No (Basic COE)'}
+                      {request.metadata.charge_to_account}
                     </p>
                   </div>
-                  {request.metadata.coe_addressed_to && (
-                    <div>
-                      <p className="text-[11px] font-semibold text-slate-500 uppercase">
-                        Addressed To
-                      </p>
-                      <p className="mt-0.5 text-sm font-semibold text-slate-900">
-                        {request.metadata.coe_addressed_to}
-                      </p>
-                    </div>
-                  )}
-                  {request.metadata.coe_format && (
-                    <div>
-                      <p className="text-[11px] font-semibold text-slate-500 uppercase">
-                        Delivery Format
-                      </p>
-                      <p className="mt-0.5 text-sm font-semibold text-slate-900">
-                        {request.metadata.coe_format === 'digital_pdf'
-                          ? 'Signed Digital PDF'
-                          : 'Printed Hard Copy'}
-                      </p>
-                    </div>
-                  )}
-                </>
-              )}
-              {request.metadata?.schedule_work_mode && (
-                <>
+                )}
+                {request.payment_method && (
                   <div>
-                    <p className="text-[11px] font-semibold text-slate-500 uppercase">Work Mode</p>
-                    <p className="mt-0.5 text-sm font-semibold text-slate-900 uppercase">
-                      {request.metadata.schedule_work_mode.replace('_', ' ')}
+                    <p className="text-[11px] font-semibold text-slate-500 uppercase">
+                      Preferred Payout
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                      {PAYMENT_METHOD_LABELS[request.payment_method] ?? request.payment_method}
                     </p>
                   </div>
-                  {request.metadata.current_schedule && (
-                    <div>
-                      <p className="text-[11px] font-semibold text-slate-500 uppercase">
-                        Current Shift
-                      </p>
-                      <p className="mt-0.5 text-sm font-semibold text-slate-900">
-                        {request.metadata.current_schedule}
-                      </p>
-                    </div>
-                  )}
-                  {request.metadata.requested_schedule && (
-                    <div className="col-span-2">
-                      <p className="text-[11px] font-semibold text-sky-700 uppercase">
-                        Requested Shift
-                      </p>
-                      <p className="mt-0.5 text-sm font-bold text-slate-900">
-                        {request.metadata.requested_schedule}
-                      </p>
-                    </div>
-                  )}
-                </>
-              )}
-              {request.metadata?.payroll_doc_type && (
-                <>
+                )}
+                {request.metadata?.bank_or_gcash_details && (
                   <div className="col-span-2">
                     <p className="text-[11px] font-semibold text-slate-500 uppercase">
-                      Requested HR/Payroll Document
+                      Payout Account Details
                     </p>
                     <p className="mt-0.5 text-sm font-semibold text-slate-900">
-                      {request.metadata.payroll_doc_type}
+                      {request.metadata.bank_or_gcash_details}
                     </p>
                   </div>
-                  {request.metadata.payroll_coverage_period && (
-                    <div className="col-span-2">
-                      <p className="text-[11px] font-semibold text-slate-500 uppercase">
-                        Coverage / Tax Year
-                      </p>
-                      <p className="mt-0.5 text-sm font-semibold text-slate-900">
-                        {request.metadata.payroll_coverage_period}
-                      </p>
-                    </div>
-                  )}
-                </>
-              )}
-              {request.metadata?.supply_category && (
-                <>
+                )}
+                {request.disbursement_reference && (
+                  <div className="col-span-2">
+                    <p className="text-[11px] font-semibold text-emerald-700 uppercase">
+                      Disbursement / Payment Ref #
+                    </p>
+                    <p className="mt-0.5 font-mono text-sm font-bold text-emerald-800">
+                      {request.disbursement_reference}
+                      {request.paid_at ? ` (${formatDate(request.paid_at)})` : ''}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {request.request_type === 'official_business' && (
+              <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 p-4 sm:grid-cols-4">
+                {request.start_date && (
+                  <div>
+                    <p className="text-[11px] font-semibold text-slate-500 uppercase">OB Start</p>
+                    <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                      {formatDate(request.start_date)}
+                    </p>
+                  </div>
+                )}
+                {request.end_date && (
+                  <div>
+                    <p className="text-[11px] font-semibold text-slate-500 uppercase">OB End</p>
+                    <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                      {formatDate(request.end_date)}
+                    </p>
+                  </div>
+                )}
+                {request.total_days != null && (
+                  <div>
+                    <p className="text-[11px] font-semibold text-slate-500 uppercase">Total Days</p>
+                    <p className="mt-0.5 text-sm font-bold text-cyan-700">
+                      {request.total_days} {Number(request.total_days) === 1 ? 'day' : 'days'}
+                    </p>
+                  </div>
+                )}
+                {request.start_time && request.end_time && (
+                  <div>
+                    <p className="text-[11px] font-semibold text-slate-500 uppercase">
+                      Field Window
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                      {request.start_time.slice(0, 5)} – {request.end_time.slice(0, 5)}
+                    </p>
+                  </div>
+                )}
+                {request.destination && (
                   <div className="col-span-2">
                     <p className="text-[11px] font-semibold text-slate-500 uppercase">
-                      IT / Supply Category
+                      Area / Territory
                     </p>
                     <p className="mt-0.5 text-sm font-semibold text-slate-900">
-                      {request.metadata.supply_category}
+                      {request.destination}
                     </p>
                   </div>
-                  {request.metadata.supply_quantity && (
-                    <div className="col-span-2">
-                      <p className="text-[11px] font-semibold text-slate-500 uppercase">
-                        Quantity / Spec
-                      </p>
-                      <p className="mt-0.5 text-sm font-semibold text-slate-900">
-                        {request.metadata.supply_quantity}
-                      </p>
-                    </div>
-                  )}
-                </>
-              )}
-              {request.disbursement_reference && (
-                <div className="col-span-2">
-                  <p className="text-[11px] font-semibold text-emerald-700 uppercase">
-                    Disbursement / Payment Ref #
+                )}
+                {request.metadata?.transportation_mode && (
+                  <div className="col-span-2">
+                    <p className="text-[11px] font-semibold text-slate-500 uppercase">
+                      Transportation
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                      {request.metadata.transportation_mode}
+                      {request.metadata.vehicle_plate_no
+                        ? ` · Plate: ${request.metadata.vehicle_plate_no}`
+                        : ''}
+                    </p>
+                  </div>
+                )}
+                {request.metadata?.dtr_attendance_credit && (
+                  <div className="col-span-2">
+                    <p className="text-[11px] font-semibold text-cyan-700 uppercase">
+                      HR DTR Attendance Credit
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                      {request.metadata.dtr_attendance_credit === 'full_day_ob'
+                        ? 'Full Workday OB (No Biometric Punch Needed)'
+                        : 'Partial Day OB (Office Punch Required)'}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {request.request_type === 'cash_advance' && (
+              <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 p-4 sm:grid-cols-4">
+                <div>
+                  <p className="text-[11px] font-semibold text-slate-500 uppercase">
+                    Cash Advance Total
                   </p>
-                  <p className="mt-0.5 font-mono text-sm font-bold text-emerald-800">
-                    {request.disbursement_reference}
-                    {request.paid_at ? ` (${formatDate(request.paid_at)})` : ''}
+                  <p className="mt-0.5 text-base font-extrabold text-amber-800">
+                    {formatPHP(request.amount)}
                   </p>
                 </div>
-              )}
-            </div>
+                {(request.metadata?.date_needed || request.start_date) && (
+                  <div>
+                    <p className="text-[11px] font-semibold text-slate-500 uppercase">
+                      Date Needed
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                      {formatDate(request.metadata?.date_needed || request.start_date)}
+                    </p>
+                  </div>
+                )}
+                {request.metadata?.liquidation_date && (
+                  <div>
+                    <p className="text-[11px] font-semibold text-slate-500 uppercase">
+                      Target Liquidation
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                      {formatDate(request.metadata.liquidation_date)}
+                    </p>
+                  </div>
+                )}
+                {request.destination && (
+                  <div>
+                    <p className="text-[11px] font-semibold text-slate-500 uppercase">
+                      Trip / Activity Location
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                      {request.destination}
+                    </p>
+                  </div>
+                )}
+                {request.payment_method && (
+                  <div>
+                    <p className="text-[11px] font-semibold text-slate-500 uppercase">
+                      Release Mode
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                      {PAYMENT_METHOD_LABELS[request.payment_method] ?? request.payment_method}
+                    </p>
+                  </div>
+                )}
+                {request.metadata?.bank_or_gcash_details && (
+                  <div className="col-span-2">
+                    <p className="text-[11px] font-semibold text-slate-500 uppercase">
+                      Release Account Details
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                      {request.metadata.bank_or_gcash_details}
+                    </p>
+                  </div>
+                )}
+                {request.disbursement_reference && (
+                  <div className="col-span-2">
+                    <p className="text-[11px] font-semibold text-emerald-700 uppercase">
+                      Disbursement Ref #
+                    </p>
+                    <p className="mt-0.5 font-mono text-sm font-bold text-emerald-800">
+                      {request.disbursement_reference}
+                      {request.paid_at ? ` (${formatDate(request.paid_at)})` : ''}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {request.request_type === 'other' && (
+              <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 p-4 sm:grid-cols-4">
+                {request.start_date && (
+                  <div>
+                    <p className="text-[11px] font-semibold text-slate-500 uppercase">
+                      Effective / Needed Date
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                      {formatDate(request.start_date)}
+                    </p>
+                  </div>
+                )}
+                {request.end_date && (
+                  <div>
+                    <p className="text-[11px] font-semibold text-slate-500 uppercase">End Date</p>
+                    <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                      {formatDate(request.end_date)}
+                    </p>
+                  </div>
+                )}
+                {request.start_time && request.end_time && (
+                  <div>
+                    <p className="text-[11px] font-semibold text-slate-500 uppercase">
+                      Undertime Window
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                      {request.start_time.slice(0, 5)} – {request.end_time.slice(0, 5)}
+                    </p>
+                  </div>
+                )}
+                {request.total_hours != null && (
+                  <div>
+                    <p className="text-[11px] font-semibold text-slate-500 uppercase">
+                      Undertime Hours
+                    </p>
+                    <p className="mt-0.5 text-sm font-bold text-slate-900">
+                      {request.total_hours} hrs
+                    </p>
+                  </div>
+                )}
+                {request.metadata?.coe_purpose && (
+                  <>
+                    <div>
+                      <p className="text-[11px] font-semibold text-slate-500 uppercase">
+                        COE Purpose
+                      </p>
+                      <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                        {request.metadata.coe_purpose}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-semibold text-slate-500 uppercase">
+                        Include Salary
+                      </p>
+                      <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                        {request.metadata.coe_with_compensation
+                          ? 'Yes (With Compensation)'
+                          : 'No (Basic COE)'}
+                      </p>
+                    </div>
+                    {request.metadata.coe_addressed_to && (
+                      <div>
+                        <p className="text-[11px] font-semibold text-slate-500 uppercase">
+                          Addressed To
+                        </p>
+                        <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                          {request.metadata.coe_addressed_to}
+                        </p>
+                      </div>
+                    )}
+                    {request.metadata.coe_format && (
+                      <div>
+                        <p className="text-[11px] font-semibold text-slate-500 uppercase">
+                          Delivery Format
+                        </p>
+                        <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                          {request.metadata.coe_format === 'digital_pdf'
+                            ? 'Signed Digital PDF'
+                            : 'Printed Hard Copy'}
+                        </p>
+                      </div>
+                    )}
+                  </>
+                )}
+                {request.metadata?.schedule_work_mode && (
+                  <>
+                    <div>
+                      <p className="text-[11px] font-semibold text-slate-500 uppercase">
+                        Work Mode
+                      </p>
+                      <p className="mt-0.5 text-sm font-semibold text-slate-900 uppercase">
+                        {request.metadata.schedule_work_mode.replace('_', ' ')}
+                      </p>
+                    </div>
+                    {request.metadata.current_schedule && (
+                      <div>
+                        <p className="text-[11px] font-semibold text-slate-500 uppercase">
+                          Current Shift
+                        </p>
+                        <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                          {request.metadata.current_schedule}
+                        </p>
+                      </div>
+                    )}
+                    {request.metadata.requested_schedule && (
+                      <div className="col-span-2">
+                        <p className="text-[11px] font-semibold text-sky-700 uppercase">
+                          Requested Shift
+                        </p>
+                        <p className="mt-0.5 text-sm font-bold text-slate-900">
+                          {request.metadata.requested_schedule}
+                        </p>
+                      </div>
+                    )}
+                  </>
+                )}
+                {request.metadata?.payroll_doc_type && (
+                  <>
+                    <div className="col-span-2">
+                      <p className="text-[11px] font-semibold text-slate-500 uppercase">
+                        Requested HR/Payroll Document
+                      </p>
+                      <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                        {request.metadata.payroll_doc_type}
+                      </p>
+                    </div>
+                    {request.metadata.payroll_coverage_period && (
+                      <div className="col-span-2">
+                        <p className="text-[11px] font-semibold text-slate-500 uppercase">
+                          Coverage / Tax Year
+                        </p>
+                        <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                          {request.metadata.payroll_coverage_period}
+                        </p>
+                      </div>
+                    )}
+                  </>
+                )}
+                {request.metadata?.supply_category && (
+                  <>
+                    <div className="col-span-2">
+                      <p className="text-[11px] font-semibold text-slate-500 uppercase">
+                        IT / Supply Category
+                      </p>
+                      <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                        {request.metadata.supply_category}
+                      </p>
+                    </div>
+                    {request.metadata.supply_quantity && (
+                      <div className="col-span-2">
+                        <p className="text-[11px] font-semibold text-slate-500 uppercase">
+                          Quantity / Spec
+                        </p>
+                        <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                          {request.metadata.supply_quantity}
+                        </p>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
 
             {/* Cash Advance Liquidation (MQ-FIN-03) Executive Settlement Card */}
             {request.request_type === 'liquidation' && (
@@ -925,7 +1084,7 @@ export function DigitalFormModal({
                     </span>
                     <div>
                       <p className="text-[11px] font-bold tracking-wider text-teal-800 uppercase">
-                        Cash Advance Liquidation Settlement (MQ-FIN-03)
+                        Liquidation Report Settlement (MQ-FIN-03)
                       </p>
                       <p className="text-xs text-slate-600">
                         {request.metadata?.parent_ca_reference
@@ -988,19 +1147,48 @@ export function DigitalFormModal({
                   </div>
                 </div>
 
-                {(request.metadata?.refund_method || request.metadata?.refund_reference) && (
+                {(request.metadata?.refund_method ||
+                  request.metadata?.refund_reference ||
+                  request.metadata?.cost_center ||
+                  request.metadata?.trip_or_event_location ||
+                  request.metadata?.bank_or_gcash_details ||
+                  request.disbursement_reference) && (
                   <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-700">
-                    {request.metadata.refund_method && (
+                    {request.metadata?.cost_center && (
+                      <span>
+                        <strong>Cost Center:</strong> {request.metadata.cost_center}
+                      </span>
+                    )}
+                    {request.metadata?.trip_or_event_location && (
+                      <span>
+                        <strong>Location:</strong> {request.metadata.trip_or_event_location}
+                      </span>
+                    )}
+                    {request.metadata?.refund_method && (
                       <span>
                         <strong>Refund Method:</strong> {request.metadata.refund_method}
                       </span>
                     )}
-                    {request.metadata.refund_reference && (
+                    {request.metadata?.refund_reference && (
                       <span>
                         <strong>Transfer / Deposit Ref #:</strong>{' '}
-                        <span className="font-mono font-semibold">
-                          {request.metadata.refund_reference}
+                        <span className="font-semibold">{request.metadata.refund_reference}</span>
+                      </span>
+                    )}
+                    {request.metadata?.settlement_direction === 'reimburse_employee' &&
+                      request.metadata?.bank_or_gcash_details && (
+                        <span>
+                          <strong>Excess Payout:</strong>{' '}
+                          {request.payment_method
+                            ? `${PAYMENT_METHOD_LABELS[request.payment_method] ?? request.payment_method} · `
+                            : ''}
+                          {request.metadata.bank_or_gcash_details}
                         </span>
+                      )}
+                    {request.disbursement_reference && (
+                      <span className="font-bold text-emerald-800">
+                        Disbursement Ref #: {request.disbursement_reference}
+                        {request.paid_at ? ` (${formatDate(request.paid_at)})` : ''}
                       </span>
                     )}
                   </div>
@@ -1087,6 +1275,7 @@ export function DigitalFormModal({
                           {request.metadata?.pr_preferred_vendor || request.merchant_name
                             ? `Recommended Supplier: ${request.metadata?.pr_preferred_vendor || request.merchant_name}`
                             : 'Pre-purchase spending & quotation approval'}
+                          {request.metadata?.cost_center ? ` · ${request.metadata.cost_center}` : ''}
                         </p>
                       </div>
                     </div>
@@ -1372,6 +1561,11 @@ export function DigitalFormModal({
                     <p className="mt-0.5 font-semibold text-slate-900">
                       {request.metadata?.rfp_invoice_no || request.receipt_or_number || '—'}
                     </p>
+                    {(request.metadata?.rfp_invoice_date || request.expense_date) && (
+                      <p className="text-[10px] text-slate-500">
+                        Dated {formatDate(request.metadata?.rfp_invoice_date || request.expense_date)}
+                      </p>
+                    )}
                   </div>
                   <div>
                     <p className="text-[10px] font-bold text-slate-500 uppercase">Disbursement Mode</p>
@@ -1381,6 +1575,9 @@ export function DigitalFormModal({
                         : '—'}
                       {request.metadata?.rfp_bank_name ? ` · ${request.metadata.rfp_bank_name}` : ''}
                     </p>
+                    {request.metadata?.cost_center && (
+                      <p className="text-[10px] text-slate-500">{request.metadata.cost_center}</p>
+                    )}
                   </div>
                   <div>
                     <p className="text-[10px] font-bold text-slate-500 uppercase">Payee Account / Check</p>
@@ -1388,6 +1585,12 @@ export function DigitalFormModal({
                       {request.metadata?.rfp_account_name || '—'}
                       {request.metadata?.rfp_account_number ? ` · ${request.metadata.rfp_account_number}` : ''}
                     </p>
+                    {request.disbursement_reference && (
+                      <p className="text-[10px] font-bold text-emerald-700">
+                        Paid Ref: {request.disbursement_reference}
+                        {request.paid_at ? ` (${formatDate(request.paid_at)})` : ''}
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>

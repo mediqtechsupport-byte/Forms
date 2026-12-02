@@ -151,7 +151,7 @@ export function AuthPage({ portal }: { portal: UserRole }) {
       </header>
 
       {/* Centered Framed Two-Column Midnight Navy Login Card (Same Architectural Format on Mobile & Desktop) */}
-      <main className="mx-auto flex w-full max-w-[1040px] flex-1 items-start justify-center px-4 py-5 sm:items-center sm:px-8 sm:py-10">
+      <main className="mx-auto flex w-full max-w-[1040px] flex-1 items-start justify-center px-4 pt-5 pb-24 sm:items-center sm:px-8 sm:pt-10 sm:pb-24">
         <div className="grid w-full overflow-hidden rounded-[24px] border border-[#203456] bg-[#11213c] shadow-[0_28px_70px_-24px_rgba(0,0,0,0.8)] sm:rounded-[28px] lg:grid-cols-12">
           {/* Deep Midnight Navy Architectural Panel (Compact Top Banner on Mobile, Left Rail on Desktop) */}
           <aside

@@ -702,11 +702,17 @@ export function EmployeeFormsDatatable({
                               {formatPHP(req.amount)}
                             </div>
                             <div className="text-[11px] text-muted-foreground">
-                              {req.expense_date
-                                ? formatDate(req.expense_date)
-                                : req.metadata?.liquidation_date
-                                  ? `Liq: ${formatDate(req.metadata.liquidation_date)}`
-                                  : meta.formCode}
+                              {req.request_type === 'payment_request' &&
+                              (req.metadata?.rfp_due_date || req.start_date)
+                                ? `Due: ${formatDate(req.metadata?.rfp_due_date || req.start_date)}`
+                                : req.request_type === 'purchase_request' &&
+                                    (req.metadata?.pr_needed_by_date || req.start_date)
+                                  ? `Need: ${formatDate(req.metadata?.pr_needed_by_date || req.start_date)}`
+                                  : req.expense_date
+                                    ? formatDate(req.expense_date)
+                                    : req.metadata?.liquidation_date
+                                      ? `Liq: ${formatDate(req.metadata.liquidation_date)}`
+                                      : meta.formCode}
                             </div>
                           </div>
                         ) : req.total_hours != null ? (
