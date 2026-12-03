@@ -65,7 +65,9 @@ import {
   getBossWaitReason,
   isReadyForBoss,
 } from "@/lib/constants";
+import { AccountSecurityCard } from "@/components/AccountSecurityCard";
 import { CreateAccountCard } from "@/components/CreateAccountCard";
+import { setStaffAccountStatus } from "@/lib/security";
 import { EmployeeHistoryExportModal } from "@/components/EmployeeHistoryExportModal";
 import { HrMemosBoardView } from "@/components/HrMemosBoardView";
 import { PortalNotificationBell } from "@/components/PortalNotificationBell";
@@ -1281,6 +1283,7 @@ function BossSettingsView({
               exit={{ opacity: 0, y: -6, transition: { duration: 0.16, ease: E_IN } }}
             >
               {tab === "profile" ? (
+                <div className="space-y-8">
                 <form onSubmit={handleSave} className="space-y-6">
                   {profile ? (
                     <ProfileAvatarUploader
@@ -1376,6 +1379,8 @@ function BossSettingsView({
                     </button>
                   </div>
                 </form>
+                <AccountSecurityCard />
+                </div>
               ) : tab === "overview" ? (
                 <div className="space-y-5">
                   <div>
@@ -1846,7 +1851,7 @@ export function MediqBossDashboard({
   onInspect,
 }: MediqBossDashboardProps) {
   const { signOut } = useAuth();
-  const { activeProfile: profile, announcements, performReview, saveProfile } = useAppData();
+  const { activeProfile: profile, announcements, performReview, saveProfile, refreshAll } = useAppData();
   const { toast } = useToast();
 
   const [theme, setTheme] = useState<Theme>(() => {
@@ -2079,12 +2084,16 @@ export function MediqBossDashboard({
   const handleToggleActive = async (emp: Profile) => {
     setUpdatingRoleId(emp.id);
     try {
-      await saveProfile(emp.id, { is_active: !emp.is_active });
+      const nextActive = !emp.is_active;
+      await setStaffAccountStatus(emp.id, nextActive);
+      await refreshAll();
       toast(
-        "Account status updated",
-        `${emp.full_name} is now ${!emp.is_active ? "Active" : "Disabled"}.`
+        nextActive ? "Account re-enabled" : "Account disabled & sessions revoked",
+        nextActive
+          ? `${emp.full_name} can now sign in to their portal again.`
+          : `${emp.full_name} has been disabled and signed out across active devices.`
       );
-      say(`${emp.full_name} ${!emp.is_active ? "activated" : "disabled"}`);
+      say(`${emp.full_name} ${nextActive ? "activated" : "disabled"}`);
     } catch (err) {
       toast("Update failed", err instanceof Error ? err.message : "Try again.", "error");
     } finally {

@@ -9,6 +9,7 @@ import { NewRequestModal } from './components/NewRequestModal';
 import { DigitalFormModal } from './components/DigitalFormModal';
 import { InstallAppBanner } from './components/InstallAppBanner';
 import { CookieConsentBanner } from './components/CookieConsentBanner';
+import { SessionSecurityGuard } from './components/SessionSecurityGuard';
 import { AuthPage } from './pages/AuthPage';
 import { AcceptInvitePage } from './pages/AcceptInvitePage';
 import { PortalGatewayPage } from './pages/PortalGatewayPage';
@@ -19,7 +20,7 @@ import { AccountingAdminPage } from './pages/AccountingAdminPage';
 import type { FormRequest, RequestType, UserRole } from './types/database';
 
 function WorkspaceApp() {
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, mfaRequired } = useAuth();
   const {
     activeProfile: profile,
     requests,
@@ -51,10 +52,10 @@ function WorkspaceApp() {
 
   if (authLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
+      <div className="flex min-h-screen items-center justify-center bg-[#050811]">
         <div className="flex flex-col items-center gap-3">
-          <Loader2 className="h-8 w-8 animate-spin text-sky-600" />
-          <p className="text-xs font-semibold text-slate-500">Loading MediQ Digital Forms...</p>
+          <Loader2 className="h-8 w-8 animate-spin text-[#a9c8f2]" />
+          <p className="text-xs font-semibold text-[#96a8c2]">Loading MediQ Digital Forms...</p>
         </div>
       </div>
     );
@@ -195,7 +196,7 @@ function WorkspaceApp() {
         />
       </Routes>
 
-      {activeAuthenticatedProfile && (
+      {activeAuthenticatedProfile && !mfaRequired && (
         <>
           <NewRequestModal
             open={newFormOpen}
@@ -226,6 +227,7 @@ function WorkspaceApp() {
         </>
       )}
 
+      <SessionSecurityGuard />
       <CookieConsentBanner />
       <InstallAppBanner />
     </>

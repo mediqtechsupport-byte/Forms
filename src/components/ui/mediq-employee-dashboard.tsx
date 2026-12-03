@@ -64,6 +64,7 @@ import {
   formatPHP,
   getCashAdvanceLiquidationState,
 } from "@/lib/constants";
+import { AccountSecurityCard } from "@/components/AccountSecurityCard";
 import { HrMemosBoardView } from "@/components/HrMemosBoardView";
 import { PortalNotificationBell } from "@/components/PortalNotificationBell";
 import { ProfileAvatarUploader } from "@/components/ProfileAvatarUploader";
@@ -1689,6 +1690,7 @@ function EmployeeSettingsView({
               exit={{ opacity: 0, y: -6, transition: { duration: 0.16, ease: E_IN } }}
             >
               {tab === "profile" ? (
+                <div className="space-y-8">
                 <form onSubmit={handleSave} className="space-y-6">
                   {profile ? (
                     <ProfileAvatarUploader
@@ -1784,6 +1786,8 @@ function EmployeeSettingsView({
                     </button>
                   </div>
                 </form>
+                <AccountSecurityCard />
+                </div>
               ) : (
                 <div className="grid gap-7">
                   <div>

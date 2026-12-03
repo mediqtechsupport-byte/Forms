@@ -62,6 +62,7 @@ import {
   STATUS_META,
   formatDate,
 } from "@/lib/constants";
+import { AccountSecurityCard } from "@/components/AccountSecurityCard";
 import { CreateAccountCard } from "@/components/CreateAccountCard";
 import { EmployeeHistoryExportModal } from "@/components/EmployeeHistoryExportModal";
 import { PortalNotificationBell } from "@/components/PortalNotificationBell";
@@ -1262,6 +1263,7 @@ function HrSettingsView({
               exit={{ opacity: 0, y: -6, transition: { duration: 0.16, ease: E_IN } }}
             >
               {tab === "profile" ? (
+                <div className="space-y-8">
                 <form onSubmit={handleSave} className="space-y-6">
                   {profile ? (
                     <ProfileAvatarUploader
@@ -1357,6 +1359,8 @@ function HrSettingsView({
                     </button>
                   </div>
                 </form>
+                <AccountSecurityCard />
+                </div>
               ) : tab === "departments" ? (
                 <div className="space-y-5">
                   <div>

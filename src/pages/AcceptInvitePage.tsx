@@ -20,6 +20,7 @@ import {
   type InvitePreview,
 } from '@/lib/api';
 import { ROLE_META, formatDate } from '@/lib/constants';
+import { evaluatePasswordStrength } from '@/lib/security';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 
@@ -82,13 +83,15 @@ export function AcceptInvitePage() {
     };
   }, [token]);
 
+  const pwStrength = useMemo(() => evaluatePasswordStrength(password), [password]);
+
   const handleAccept = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!invite || !token) return;
     setFormError(null);
 
-    if (password.length < 6) {
-      setFormError('Password must be at least 6 characters long.');
+    if (!pwStrength.valid) {
+      setFormError(pwStrength.error || 'Please choose a stronger password.');
       return;
     }
     if (password !== confirmPassword) {
@@ -316,10 +319,10 @@ export function AcceptInvitePage() {
                     <input
                       type="password"
                       required
-                      minLength={6}
+                      minLength={10}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Min. 6 characters"
+                      placeholder="Min. 10 chars (A-Z, a-z, 0-9)"
                       className={inputCls}
                     />
                   </label>
@@ -329,7 +332,7 @@ export function AcceptInvitePage() {
                     <input
                       type="password"
                       required
-                      minLength={6}
+                      minLength={10}
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="Re-enter password"
@@ -337,6 +340,53 @@ export function AcceptInvitePage() {
                     />
                   </label>
                 </div>
+
+                {password.length > 0 && (
+                  <div className="rounded-xl border border-[#203456] bg-[#081224] px-3.5 py-2.5 text-[11px]">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-medium text-[#96a8c2]">Password Strength</span>
+                      <span
+                        className={`font-semibold ${
+                          pwStrength.score >= 3
+                            ? 'text-emerald-300'
+                            : pwStrength.score === 2
+                              ? 'text-amber-300'
+                              : 'text-rose-300'
+                        }`}
+                      >
+                        {pwStrength.label}
+                      </span>
+                    </div>
+                    <div className="mt-1.5 grid grid-cols-4 gap-1">
+                      {[1, 2, 3, 4].map((step) => (
+                        <div
+                          key={step}
+                          className={`h-1 rounded-full transition-colors ${
+                            pwStrength.score >= step
+                              ? pwStrength.score >= 3
+                                ? 'bg-emerald-400'
+                                : 'bg-amber-400'
+                              : 'bg-white/10'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10.5px] text-[#8f9eb8]">
+                      <span className={pwStrength.checks.minLength ? 'text-emerald-300' : ''}>
+                        {pwStrength.checks.minLength ? '✓' : '·'} 10+ chars
+                      </span>
+                      <span className={pwStrength.checks.hasUpper ? 'text-emerald-300' : ''}>
+                        {pwStrength.checks.hasUpper ? '✓' : '·'} Uppercase
+                      </span>
+                      <span className={pwStrength.checks.hasLower ? 'text-emerald-300' : ''}>
+                        {pwStrength.checks.hasLower ? '✓' : '·'} Lowercase
+                      </span>
+                      <span className={pwStrength.checks.hasNumber ? 'text-emerald-300' : ''}>
+                        {pwStrength.checks.hasNumber ? '✓' : '·'} Number
+                      </span>
+                    </div>
+                  </div>
+                )}
 
                 <div className="flex flex-col-reverse gap-2.5 pt-2 sm:flex-row sm:items-center sm:justify-between">
                   <button

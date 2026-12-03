@@ -388,3 +388,34 @@ export interface NotificationItem {
   read_at: string | null;
   created_at: string;
 }
+
+export type SecurityEventType =
+  | 'sign_in'
+  | 'sign_out'
+  | 'idle_timeout'
+  | 'password_changed'
+  | 'mfa_enrolled'
+  | 'mfa_verified'
+  | 'mfa_disabled'
+  | 'sessions_revoked'
+  | 'high_value_approval'
+  | 'history_exported'
+  | 'role_changed'
+  | 'account_disabled'
+  | 'account_enabled'
+  | 'invite_accepted';
+
+export interface SecurityAuditLog {
+  id: string;
+  actor_id: string | null;
+  actor_email: string | null;
+  actor_name: string | null;
+  actor_role: string | null;
+  event_type: SecurityEventType | string;
+  severity: 'info' | 'warning' | 'critical';
+  portal: string | null;
+  summary: string;
+  metadata: Record<string, unknown>;
+  user_agent: string | null;
+  created_at: string;
+}

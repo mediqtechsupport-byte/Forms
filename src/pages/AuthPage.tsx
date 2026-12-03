@@ -11,6 +11,11 @@ import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { supabase } from '../lib/supabase';
 import {
+  clearFailedLogins,
+  getLoginLockoutSeconds,
+  recordFailedLogin,
+} from '../lib/security';
+import {
   VesperGlassAuth,
   type AuthRequest,
   type VesperGlassPalette,
@@ -265,16 +270,33 @@ export function AuthPage({ portal }: { portal: UserRole }) {
 
   const handleAuthSubmit = async (request: AuthRequest): Promise<string | void> => {
     if (request.mode === 'signin') {
+      const lockoutSec = getLoginLockoutSeconds(portal);
+      if (lockoutSec > 0) {
+        const msg = `Too many sign-in attempts. Please wait ${lockoutSec}s before trying again.`;
+        toast('Temporarily locked', msg, 'error');
+        throw new Error(msg);
+      }
+
       try {
-        await signInForPortal(request.email, request.password, portal);
-        toast('Signed in', `Welcome to ${cfg.title}.`);
+        const result = await signInForPortal(request.email, request.password, portal);
+        clearFailedLogins(portal);
+        if (result.requiresMfa) {
+          toast('2FA verification required', 'Enter the 6-digit code from your authenticator app.', 'info');
+        } else {
+          toast('Signed in', `Welcome to ${cfg.title}.`);
+        }
         navigate(`/${portal}`, { replace: true });
         return '';
       } catch (err) {
-        const rawMsg =
+        const throttle = recordFailedLogin(portal);
+        const baseMsg =
           err instanceof Error
             ? err.message
             : 'Please check your email and password and try again.';
+        const rawMsg =
+          throttle.lockedSeconds > 0
+            ? `Too many failed attempts. Sign-in paused for ${throttle.lockedSeconds}s.`
+            : baseMsg;
         toast('Sign in failed', rawMsg, 'error');
         throw new Error(rawMsg);
       }

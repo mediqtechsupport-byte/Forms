@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   X,
   Printer,
@@ -22,6 +22,7 @@ import {
   ShoppingCart,
   CreditCard,
   Star,
+  ShieldCheck,
 } from 'lucide-react';
 import type { ReviewAction } from '../lib/api';
 import {
@@ -37,6 +38,13 @@ import {
   getSubtypeLabel,
   isReadyForBoss,
 } from '../lib/constants';
+import { supabase } from '../lib/supabase';
+import {
+  HIGH_VALUE_APPROVAL_THRESHOLD_PHP,
+  logSecurityEvent,
+  requiresHighValueConfirmation,
+} from '../lib/security';
+import { useAuth } from '../contexts/AuthContext';
 import { useAppData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import { SignatureDisplay } from './SignaturePad';
@@ -66,6 +74,7 @@ export function DigitalFormModal({
   onFilePaymentForPr,
   onInspectRequest,
 }: DigitalFormModalProps) {
+  const { hasMfaEnrolled, mfaFactorId } = useAuth();
   const {
     activeProfile: profile,
     requests: allRequests,
@@ -83,11 +92,18 @@ export function DigitalFormModal({
   const [remarks, setRemarks] = useState('');
   const [disbursementRef, setDisbursementRef] = useState('');
   const [submitting, setSubmitting] = useState<ReviewAction | null>(null);
+  const [pendingStepUpAction, setPendingStepUpAction] = useState<ReviewAction | null>(null);
+  const [stepUpSecret, setStepUpSecret] = useState('');
+  const [stepUpError, setStepUpError] = useState<string | null>(null);
+  const [verifyingStepUp, setVerifyingStepUp] = useState(false);
 
   useEffect(() => {
     if (!request) return;
     setRemarks('');
     setDisbursementRef(request.disbursement_reference ?? '');
+    setPendingStepUpAction(null);
+    setStepUpSecret('');
+    setStepUpError(null);
     setLoadingDetails(true);
     Promise.all([getAttachments(request.id), getActivityLogs(request.id)])
       .then(([att, act]) => {
@@ -168,30 +184,9 @@ export function DigitalFormModal({
     !['draft', 'needs_revision', 'cancelled', 'rejected'].includes(request.status) &&
     !readyForBoss;
 
-  const handleAction = async (action: ReviewAction) => {
-    if (isBossLocked) {
-      toast(
-        'Locked in History',
-        'This form has already been approved by the Boss and cannot be edited by anyone.',
-        'error'
-      );
-      return;
-    }
-    const isReject =
-      action === 'hr_reject' || action === 'boss_reject' || action === 'accounting_reject';
+  const executeReviewAction = async (action: ReviewAction, verifiedHighValue = false) => {
     const isReturn =
       action === 'hr_return' || action === 'boss_return' || action === 'accounting_return';
-
-    if ((isReject || isReturn) && !remarks.trim()) {
-      toast(
-        'Remarks required',
-        isReturn
-          ? 'Please specify what the employee needs to fix or attach when returning for revision.'
-          : 'Please provide a brief reason when rejecting a form.',
-        'error'
-      );
-      return;
-    }
 
     setSubmitting(action);
     try {
@@ -201,6 +196,27 @@ export function DigitalFormModal({
         remarks,
         disbursementReference: disbursementRef,
       });
+
+      if (verifiedHighValue && profile) {
+        void logSecurityEvent({
+          actorId: profile.id,
+          actorEmail: profile.email,
+          actorName: profile.full_name,
+          actorRole: profile.role,
+          eventType: 'high_value_approval',
+          severity: 'warning',
+          portal: portalContext,
+          summary: `${profile.full_name} verified step-up auth for ${action.replace(/_/g, ' ')} on ${request.reference_no} (${formatPHP(request.amount)})`,
+          metadata: {
+            request_id: request.id,
+            reference_no: request.reference_no,
+            amount: request.amount,
+            action,
+            method: hasMfaEnrolled ? 'totp_mfa' : 'password',
+          },
+        });
+      }
+
       toast(
         action === 'boss_approve'
           ? 'Approved & Locked in History'
@@ -230,6 +246,91 @@ export function DigitalFormModal({
       );
     } finally {
       setSubmitting(null);
+    }
+  };
+
+  const handleAction = async (action: ReviewAction) => {
+    if (isBossLocked) {
+      toast(
+        'Locked in History',
+        'This form has already been approved by the Boss and cannot be edited by anyone.',
+        'error'
+      );
+      return;
+    }
+    const isReject =
+      action === 'hr_reject' || action === 'boss_reject' || action === 'accounting_reject';
+    const isReturn =
+      action === 'hr_return' || action === 'boss_return' || action === 'accounting_return';
+
+    if ((isReject || isReturn) && !remarks.trim()) {
+      toast(
+        'Remarks required',
+        isReturn
+          ? 'Please specify what the employee needs to fix or attach when returning for revision.'
+          : 'Please provide a brief reason when rejecting a form.',
+        'error'
+      );
+      return;
+    }
+
+    // High-value financial step-up verification (PHP 10,000+)
+    if (requiresHighValueConfirmation(request, action)) {
+      setPendingStepUpAction(action);
+      setStepUpSecret('');
+      setStepUpError(null);
+      return;
+    }
+
+    await executeReviewAction(action, false);
+  };
+
+  const handleConfirmStepUp = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!pendingStepUpAction || !profile) return;
+    setStepUpError(null);
+    setVerifyingStepUp(true);
+    try {
+      if (hasMfaEnrolled && mfaFactorId) {
+        const cleanCode = stepUpSecret.replace(/\D/g, '');
+        if (cleanCode.length !== 6) {
+          throw new Error('Enter the 6-digit code from your authenticator app.');
+        }
+        const { data: ch, error: chErr } = await supabase.auth.mfa.challenge({
+          factorId: mfaFactorId,
+        });
+        if (chErr || !ch) {
+          throw new Error(chErr?.message || 'Unable to verify 2FA challenge.');
+        }
+        const { error: verErr } = await supabase.auth.mfa.verify({
+          factorId: mfaFactorId,
+          challengeId: ch.id,
+          code: cleanCode,
+        });
+        if (verErr) {
+          throw new Error('Incorrect or expired 6-digit code. Please try again.');
+        }
+      } else {
+        if (!stepUpSecret) {
+          throw new Error('Enter your account password to confirm this high-value approval.');
+        }
+        const { error: pwErr } = await supabase.auth.signInWithPassword({
+          email: profile.email,
+          password: stepUpSecret,
+        });
+        if (pwErr) {
+          throw new Error('Incorrect password. High-value approval was not processed.');
+        }
+      }
+
+      const confirmedAction = pendingStepUpAction;
+      setPendingStepUpAction(null);
+      setStepUpSecret('');
+      await executeReviewAction(confirmedAction, true);
+    } catch (err) {
+      setStepUpError(err instanceof Error ? err.message : 'Verification failed.');
+    } finally {
+      setVerifyingStepUp(false);
     }
   };
 
@@ -2178,6 +2279,73 @@ export function DigitalFormModal({
                     </div>
                   )}
                 </div>
+              )}
+
+              {pendingStepUpAction && (
+                <form
+                  onSubmit={handleConfirmStepUp}
+                  className="mt-4 space-y-3 rounded-2xl border border-amber-300 bg-amber-50/80 p-3.5 sm:p-4"
+                >
+                  <div className="flex items-start gap-2.5">
+                    <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-amber-800" />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-bold text-amber-900">
+                        High-Value Financial Verification ({formatPHP(request.amount)})
+                      </p>
+                      <p className="mt-0.5 text-[11.5px] leading-relaxed text-amber-800">
+                        Approvals ≥ {formatPHP(HIGH_VALUE_APPROVAL_THRESHOLD_PHP)} require quick
+                        re-authentication. Enter your{' '}
+                        {hasMfaEnrolled
+                          ? '6-digit authenticator app code'
+                          : 'account password'}{' '}
+                        to confirm.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <input
+                      type={hasMfaEnrolled ? 'text' : 'password'}
+                      inputMode={hasMfaEnrolled ? 'numeric' : undefined}
+                      autoComplete={hasMfaEnrolled ? 'one-time-code' : 'current-password'}
+                      autoFocus
+                      maxLength={hasMfaEnrolled ? 6 : undefined}
+                      value={stepUpSecret}
+                      onChange={(e) =>
+                        setStepUpSecret(
+                          hasMfaEnrolled
+                            ? e.target.value.replace(/\D/g, '').slice(0, 6)
+                            : e.target.value
+                        )
+                      }
+                      placeholder={hasMfaEnrolled ? '6-digit 2FA code' : 'Enter account password'}
+                      className="flex-1 rounded-xl border border-[#dfd5c5] bg-white px-3.5 py-2 text-sm text-[#0d1c36] outline-none focus:border-[#163362]"
+                    />
+                    <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+                      <button
+                        type="submit"
+                        disabled={verifyingStepUp}
+                        className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-gradient-to-b from-[#163362] to-[#071329] px-4 text-xs font-bold text-[#f7f2e8] disabled:opacity-60"
+                      >
+                        {verifyingStepUp && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                        Confirm &amp; Sign Off
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPendingStepUpAction(null);
+                          setStepUpSecret('');
+                          setStepUpError(null);
+                        }}
+                        className="inline-flex h-10 cursor-pointer items-center justify-center rounded-xl border border-[#dfd5c5] bg-[#fdfbf7] px-3.5 text-xs font-semibold text-[#5c5951]"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                  {stepUpError && (
+                    <p className="text-xs font-semibold text-rose-700">{stepUpError}</p>
+                  )}
+                </form>
               )}
 
               <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2.5">
