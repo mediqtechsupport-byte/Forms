@@ -127,23 +127,36 @@ body {
 /* Official Digital Form Slip & Request Modal Dark Midnight Navy Theme (Screen Only — Print & Light Mode Preserved) */
 @media screen {
   :root:not(.fy-light) .mq-navy-modal {
-    background: linear-gradient(155deg, #091224 0%, #070e1d 55%, #0c1830 100%) !important;
-    border-color: rgba(169, 200, 242, 0.22) !important;
+    background: #0a1324 !important;
+    border-color: rgba(169, 200, 242, 0.16) !important;
     color: #eef3fb !important;
     color-scheme: dark;
   }
 
-  /* Primary elevated surfaces inside form & slip modals */
+  /* Primary elevated surfaces, itemized rows & right summary rail inside form & slip modals */
+  :root:not(.fy-light) .mq-navy-modal .mq-summary-rail {
+    background-color: #070e1c !important;
+    border-color: rgba(169, 200, 242, 0.13) !important;
+  }
+  :root:not(.fy-light) .mq-navy-modal .mq-line-row {
+    background-color: #0d182d !important;
+    border-color: rgba(169, 200, 242, 0.14) !important;
+  }
   :root:not(.fy-light) .mq-navy-modal :is(.bg-white, .bg-\[\#fdfbf7\], .bg-\[\#f1f5fb\]):not(.mq-keep-surface) {
-    background-color: #0e1b33 !important;
+    background-color: #0e1a30 !important;
   }
   :root:not(.fy-light) .mq-navy-modal :is(
     .bg-\[\#f4efe6\],
-    .bg-\[\#f4efe6\]\/70,
-    .bg-\[\#f4efe6\]\/85,
-    .bg-\[\#f4efe6\]\/60,
+    .bg-\[\#f4efe6\]\/45,
     .bg-\[\#f4efe6\]\/50,
+    .bg-\[\#f4efe6\]\/60,
+    .bg-\[\#f4efe6\]\/70,
+    .bg-\[\#f4efe6\]\/75,
+    .bg-\[\#f4efe6\]\/85,
     .bg-\[\#ede6d8\],
+    .bg-\[\#ede6d8\]\/55,
+    .bg-\[\#ede6d8\]\/60,
+    .bg-\[\#ede6d8\]\/65,
     .bg-\[\#ede6d8\]\/75,
     .bg-\[\#ede6d8\]\/90,
     .bg-\[\#dfd5c5\],
@@ -153,7 +166,7 @@ body {
     .bg-slate-50\/70,
     .bg-slate-100
   ):not(.mq-keep-surface) {
-    background-color: #081225 !important;
+    background-color: #081122 !important;
   }
 
   /* Subtle dark semantic callouts, badges & table headers */
@@ -186,7 +199,7 @@ body {
     background-color: rgba(139, 92, 246, 0.14) !important;
     border-color: rgba(167, 139, 250, 0.30) !important;
   }
-  :root:not(.fy-light) .mq-navy-modal :is(.bg-rose-50, .bg-rose-50\/80, .bg-rose-100, .bg-\[\#fbeaea\]) {
+  :root:not(.fy-light) .mq-navy-modal :is(.bg-rose-50, .bg-rose-50\/80, .bg-rose-100, .bg-\[\#fbeaea\], .bg-\[\#fbeaea\]\/50) {
     background-color: rgba(244, 63, 94, 0.15) !important;
     border-color: rgba(251, 113, 133, 0.34) !important;
   }
@@ -335,6 +348,17 @@ body {
   :root:not(.fy-light) .mq-navy-modal select option {
     background-color: #0b162c;
     color: #f3f6fc;
+  }
+
+  /* High-contrast Linear / Ramp primary CTA inside dark form modal */
+  :root:not(.fy-light) .mq-navy-modal .mq-cta-primary {
+    background: #eef4ff !important;
+    color: #071022 !important;
+    border: 1px solid rgba(255, 255, 255, 0.24) !important;
+    box-shadow: 0 6px 20px -8px rgba(169, 200, 242, 0.45) !important;
+  }
+  :root:not(.fy-light) .mq-navy-modal .mq-cta-primary:hover {
+    background: #ffffff !important;
   }
 
   /* Clean matte executive navy active pills, stepper checkmarks & primary buttons */

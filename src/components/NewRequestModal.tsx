@@ -19,6 +19,8 @@ import {
   FileCheck2,
   ShoppingCart,
   Star,
+  Lock,
+  Check,
 } from 'lucide-react';
 import {
   CA_BUDGET_CATEGORIES,
@@ -79,18 +81,18 @@ function nextWorkingDayIso(dateIso: string): string {
   return d.toISOString().slice(0, 10);
 }
 
-/* Shared Dark Navy Blue & Warm Beige Fernly form classes */
+/* Shared Enterprise Editorial Form Classes (Ramp / Stripe / Linear Precision) */
 const SECTION_CARD =
-  'space-y-4 rounded-[20px] border border-[#dfd5c5] bg-[#fdfbf7] p-4 shadow-[0_1px_2px_rgba(13,28,54,0.04),0_8px_20px_-14px_rgba(13,28,54,0.1)] sm:p-5';
+  'space-y-4 border-b border-[#dfd5c5] py-5 first:pt-1 last:border-b-0 sm:py-6';
 const SECTION_EYEBROW =
-  'text-[11px] font-bold tracking-[0.08em] text-[#5c6370] uppercase';
-const LABEL_CLS = 'mb-1.5 block text-xs font-semibold text-[#3f4959]';
+  'text-[11px] font-semibold tracking-[0.08em] text-[#5c6370] uppercase';
+const LABEL_CLS = 'mb-1.5 block text-xs font-medium text-[#3f4959]';
 const INPUT_CLS =
-  'w-full rounded-xl border-[1.5px] border-[#dfd5c5] bg-[#f4efe6]/70 px-3.5 py-2.5 text-sm text-[#0d1c36] placeholder:text-[#88837b] transition focus:border-[#163362] focus:bg-[#fdfbf7] focus:ring-2 focus:ring-[#163362]/15 focus:outline-none';
+  'w-full rounded-[10px] border border-[#dfd5c5] bg-[#f4efe6]/70 px-3 py-2.5 text-sm text-[#0d1c36] placeholder:text-[#88837b] transition focus:border-[#163362] focus:bg-[#fdfbf7] focus:ring-2 focus:ring-[#163362]/15 focus:outline-none';
 const COMPACT_INPUT =
-  'w-full rounded-lg border-[1.5px] border-[#dfd5c5] bg-[#f4efe6]/60 px-2.5 py-2 text-xs text-[#0d1c36] placeholder:text-[#88837b] transition focus:border-[#163362] focus:bg-[#fdfbf7] focus:outline-none';
+  'w-full rounded-lg border border-[#dfd5c5] bg-[#f4efe6]/60 px-2.5 py-2 text-xs text-[#0d1c36] placeholder:text-[#88837b] transition focus:border-[#163362] focus:bg-[#fdfbf7] focus:outline-none';
 const ADD_CHIP_BTN =
-  'inline-flex cursor-pointer items-center gap-1.5 rounded-full border-[1.5px] border-[#163362] bg-[#fdfbf7] px-3.5 py-1.5 text-xs font-semibold text-[#10264a] transition hover:bg-[#ede6d8]';
+  'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#dfd5c5] bg-[#fdfbf7] px-3 py-1.5 text-xs font-semibold text-[#10264a] transition hover:border-[#163362] hover:bg-[#ede6d8]';
 
 export function NewRequestModal({
   open,
@@ -574,6 +576,18 @@ export function NewRequestModal({
     setSignature(val);
     setSignatureMode(mode);
   }, []);
+
+  // Support Esc key to dismiss modal cleanly (Linear/Stripe keyboard ergonomics)
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !submitting && !savingDraft && !deletingDraft) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, submitting, savingDraft, deletingDraft, onClose]);
 
   // All React hooks strictly above this guard
   if (!open || !profile) return null;
@@ -1377,77 +1391,254 @@ export function NewRequestModal({
     transportationMode.includes('Company Vehicle') ||
     transportationMode.includes('Personal Vehicle');
 
+  // Dynamic Live Executive Summary model (Ramp / Stripe two-column summary rail)
+  const subtypeLabel =
+    SUBTYPE_OPTIONS[requestType].find((s) => s.value === subtype)?.label ?? subtype;
+
+  const summaryModel: {
+    heroLabel: string;
+    heroValue: string;
+    heroSub?: string;
+    rows: { label: string; value: string; accent?: 'emerald' | 'amber' | 'rose' }[];
+  } = (() => {
+    switch (requestType) {
+      case 'payment_request':
+        return {
+          heroLabel: 'Net Payable',
+          heroValue: formatPHP(rfpNetPayable),
+          heroSub: rfpPayeeName.trim() || 'Enter payee / supplier legal name',
+          rows: [
+            { label: 'Gross Invoice', value: formatPHP(rfpParsedGross) },
+            {
+              label: `Less BIR EWT (${rfpEwtRate}%)`,
+              value: `− ${formatPHP(rfpEwtAmount)}`,
+              accent: rfpEwtAmount > 0 ? 'amber' : undefined,
+            },
+            {
+              label: 'VAT Mode',
+              value:
+                rfpVatStatus === 'vat_inclusive'
+                  ? 'VAT-Inclusive (12%)'
+                  : rfpVatStatus === 'non_vat'
+                    ? 'Non-VAT'
+                    : 'VAT-Exempt',
+            },
+            { label: 'Invoice / SOA #', value: rfpInvoiceNo.trim() || '—' },
+            { label: 'Due Date', value: rfpDueDate || '—' },
+            { label: 'Payment Mode', value: PAYMENT_METHOD_LABELS[paymentMethod] ?? paymentMethod },
+          ],
+        };
+      case 'cash_advance':
+        return {
+          heroLabel: 'Total Cash Advance',
+          heroValue: formatPHP(cashAdvanceTotal),
+          heroSub: tripLocation.trim() || 'Enter trip or event location',
+          rows: [
+            {
+              label: 'Budget Lines',
+              value: `${caBudgetItems.length} ${caBudgetItems.length === 1 ? 'item' : 'items'}`,
+            },
+            { label: 'Funds Needed', value: dateNeeded || '—' },
+            { label: 'Liquidation Due', value: liquidationDate || '—', accent: 'amber' },
+            { label: 'Release Method', value: PAYMENT_METHOD_LABELS[paymentMethod] ?? paymentMethod },
+          ],
+        };
+      case 'reimbursement':
+        return {
+          heroLabel: 'Total Claimed',
+          heroValue: formatPHP(reimbursementTotal),
+          heroSub: costCenter || subtypeLabel,
+          rows: [
+            { label: 'VATable Items', value: formatPHP(vatTotal) },
+            { label: 'Non-VAT Items', value: formatPHP(nonVatTotal) },
+            {
+              label: 'Expense Lines',
+              value: `${lineItems.length} ${lineItems.length === 1 ? 'line' : 'lines'}`,
+            },
+            {
+              label: 'Receipts Attached',
+              value: `${totalAttachmentCount} ${totalAttachmentCount === 1 ? 'file' : 'files'}`,
+              accent: totalAttachmentCount > 0 ? 'emerald' : 'amber',
+            },
+            { label: 'Payout Mode', value: PAYMENT_METHOD_LABELS[paymentMethod] ?? paymentMethod },
+          ],
+        };
+      case 'liquidation':
+        return {
+          heroLabel:
+            settlementDirection === 'refund_to_company'
+              ? 'Refund to Company'
+              : settlementDirection === 'reimburse_employee'
+                ? 'Reimburse Employee'
+                : 'Exact Settlement',
+          heroValue: formatPHP(netSettlementAbs),
+          heroSub: selectedParentCa
+            ? `Settling ${selectedParentCa.reference_no}`
+            : 'Select parent Cash Advance',
+          rows: [
+            { label: 'Cash Advanced', value: formatPHP(parsedCashAdvanced) },
+            { label: 'Total Liquidated', value: formatPHP(reimbursementTotal) },
+            {
+              label: 'Receipts Attached',
+              value: `${totalAttachmentCount} ${totalAttachmentCount === 1 ? 'file' : 'files'}`,
+              accent: totalAttachmentCount > 0 ? 'emerald' : 'amber',
+            },
+          ],
+        };
+      case 'purchase_request':
+        return {
+          heroLabel: 'Estimated Total',
+          heroValue: formatPHP(prEstimatedTotal),
+          heroSub: prRecommendedQuote?.vendor_name || 'Add supplier quotation',
+          rows: [
+            {
+              label: 'Line Items',
+              value: `${prItems.length} ${prItems.length === 1 ? 'item' : 'items'}`,
+            },
+            {
+              label: 'Budget Status',
+              value: prBudgetStatus === 'budgeted' ? 'Budgeted' : 'Unbudgeted',
+              accent: prBudgetStatus === 'unbudgeted' ? 'amber' : 'emerald',
+            },
+            { label: 'Needed By', value: prNeededByDate || '—' },
+            { label: 'Cost Center', value: costCenter || '—' },
+          ],
+        };
+      case 'leave':
+        return {
+          heroLabel: 'Leave Duration',
+          heroValue:
+            computedDays != null
+              ? `${computedDays} ${computedDays === 1 ? 'day' : 'days'}`
+              : '—',
+          heroSub: subtypeLabel,
+          rows: [
+            { label: 'Date Range', value: startDate === endDate ? startDate : `${startDate} → ${endDate}` },
+            {
+              label: 'Pay Type',
+              value: leavePayType === 'with_pay' ? 'With Pay' : 'Without Pay (LWOP)',
+            },
+            { label: 'Return to Work', value: returnToWorkDate || '—' },
+            { label: 'Reliever / Cover', value: coverPerson.trim() || 'Not specified' },
+          ],
+        };
+      case 'overtime':
+        return {
+          heroLabel: 'Net Payable OT',
+          heroValue: `${netOtHours ?? 0} hrs`,
+          heroSub: DOLE_OT_RATES[subtype]?.multiplier
+            ? `PH DOLE Rate · ${DOLE_OT_RATES[subtype].multiplier}`
+            : subtypeLabel,
+          rows: [
+            { label: 'OT Date', value: startDate || '—' },
+            { label: 'Time Window', value: `${startTime} – ${endTime}` },
+            { label: 'Filing Mode', value: otFilingMode === 'pre_approval' ? 'Pre-Approval' : 'Rendered (Post-OT)' },
+            { label: 'Payroll Cutoff', value: payrollCutoff || '—' },
+          ],
+        };
+      case 'official_business':
+        return {
+          heroLabel: 'Field Work / OB',
+          heroValue: `${computedDays ?? 1} ${(computedDays ?? 1) === 1 ? 'day' : 'days'}`,
+          heroSub: `${obItinerary.length} ${obItinerary.length === 1 ? 'hospital / client stop' : 'hospital / client stops'}`,
+          rows: [
+            { label: 'Dates', value: startDate === endDate ? startDate : `${startDate} → ${endDate}` },
+            { label: 'Transport', value: transportationMode || '—' },
+            {
+              label: 'Est. Budget',
+              value: estimatedFieldBudget ? formatPHP(parseFloat(estimatedFieldBudget) || 0) : '₱0.00',
+            },
+          ],
+        };
+      default:
+        return {
+          heroLabel: 'Admin Request',
+          heroValue: subtypeLabel,
+          heroSub: profile.department,
+          rows: [
+            { label: 'Priority', value: priority === 'urgent' ? 'Urgent' : 'Normal', accent: priority === 'urgent' ? 'rose' : undefined },
+            {
+              label: 'Attachments',
+              value: `${totalAttachmentCount} ${totalAttachmentCount === 1 ? 'file' : 'files'}`,
+            },
+          ],
+        };
+    }
+  })();
+
+  const stage1Label =
+    requestType === 'overtime'
+      ? 'HR & Accounting Review'
+      : ['reimbursement', 'cash_advance', 'liquidation', 'purchase_request', 'payment_request'].includes(
+            requestType
+          )
+        ? 'Accounting Admin Review'
+        : 'HR Admin Review';
+
+  const hasSubjectReady = title.trim().length > 0;
+  const hasAttachmentsReady = !attachmentRequired || totalAttachmentCount > 0;
+  const hasSignatureReady = Boolean(signature.trim());
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-[#040812]/78 p-0 pt-4 backdrop-blur-md sm:items-center sm:p-5"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#040812]/80 p-0 pt-3 backdrop-blur-md sm:items-center sm:p-5"
       style={{
         fontFamily: 'var(--font-sans)',
         fontVariantNumeric: 'tabular-nums',
       }}
     >
-      <div className="mq-navy-modal flex max-h-[94dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-[26px] border border-[#dfd5c5] bg-[#f4efe6] shadow-[0_32px_80px_-16px_rgba(3,8,20,0.68)] sm:max-h-[90dvh] sm:rounded-[28px]">
-        {/* Executive Dark Navy & Champagne Swirl Header */}
-        <div
-          className="mq-keep-surface relative shrink-0 overflow-hidden px-4 py-4 text-[#f7f2e8] sm:px-6 sm:py-5"
-          style={{
-            background: 'linear-gradient(135deg, #163362 0%, #071329 100%)',
-          }}
-        >
-          <div
-            className="pointer-events-none absolute inset-0 opacity-60"
-            style={{
-              background:
-                'radial-gradient(85% 90% at 100% 100%, rgba(229, 213, 183, 0.22), transparent 62%)',
-            }}
-          />
-          <div className="relative z-10 flex items-start justify-between gap-2.5 sm:gap-3">
-            <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-3.5">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] bg-[#f5efe4]/14 text-[#f5efe4] ring-1 ring-[#e6d8bf]/30 sm:h-11 sm:w-11 sm:rounded-[14px]">
-                <RequestTypeIcon type={requestType} className="h-5 w-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[10.5px] font-bold leading-snug tracking-[0.09em] text-[#e6d8bf] uppercase sm:text-[11px] sm:tracking-[0.1em]">
-                  {formMeta.formCode} ·{' '}
-                  {isEditingRevision
-                    ? `Revising ${editingRequest?.reference_no} (Rev #${(editingRequest?.revision_count ?? 0) + 1})`
-                    : isEditingDraft
-                      ? `Editing Draft ${editingRequest?.reference_no}`
-                      : `Routed to ${formMeta.routedTo}`}
-                </p>
-                <h2 className="mt-0.5 truncate text-[17px] font-semibold tracking-[-0.02em] text-[#fdfbf7] sm:text-xl">
+      <div className="mq-navy-modal flex max-h-[95dvh] w-full max-w-[1060px] flex-col overflow-hidden rounded-t-[24px] border border-[#dfd5c5] bg-[#fdfbf7] shadow-[0_36px_96px_-18px_rgba(3,8,20,0.78)] sm:max-h-[90dvh] sm:rounded-[22px]">
+        {/* Slim Minimal Top Sheet Header (Linear / Ramp / Stripe Style) */}
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#dfd5c5] bg-[#f4efe6] px-4 py-3 sm:px-6 sm:py-3.5">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#dfd5c5] bg-[#fdfbf7] text-[#163362]">
+              <RequestTypeIcon type={requestType} className="h-4 w-4" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <h2 className="truncate text-[15px] font-semibold tracking-[-0.015em] text-[#0d1c36] sm:text-[16px]">
                   {isEditingRevision
                     ? `Revise ${formMeta.label}`
                     : isEditingDraft
-                      ? `Continue ${formMeta.label} Draft`
-                      : `${formMeta.label} Form`}
+                      ? `Continue ${formMeta.label}`
+                      : formMeta.label}
                 </h2>
-                <p className="mt-0.5 truncate text-[11.5px] text-[#dfd0b6]/85 sm:text-xs">
-                  {profile.full_name} · {profile.employee_code} · {profile.department}
-                </p>
+                <span className="shrink-0 rounded-md border border-[#dfd5c5] bg-[#fdfbf7] px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-[#5c6370]">
+                  {formMeta.formCode}
+                </span>
               </div>
+              <p className="mt-0.5 truncate text-[11px] text-[#646159] lg:hidden">
+                {profile.full_name} · {formMeta.routedTo}
+              </p>
             </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="hidden rounded-md border border-[#dfd5c5] bg-[#fdfbf7] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#646159] lg:inline-flex">
+              Esc
+            </span>
             <button
               type="button"
               onClick={onClose}
-              className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full bg-white/12 text-[#f5efe4] transition hover:bg-white/20"
+              className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-lg text-[#5c5951] transition hover:bg-[#ede6d8] hover:text-[#0d1c36]"
               aria-label="Close form modal"
             >
-              <X className="h-4.5 w-4.5" />
+              <X className="h-4 w-4" />
             </button>
           </div>
         </div>
 
-        {/* Scrollable Beige Body with Elevated Ivory Cards */}
-        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-          <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
+        {/* Two-Column Split Form Workspace (Left: Scrollable Editorial Sections · Right: Sticky Live Summary & Actions) */}
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col lg:flex-row">
+          <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-7 sm:py-5">
             {isEditingRevision && editingRequest && (
-              <div className="flex items-start gap-3 rounded-[20px] border border-orange-300 bg-orange-50/95 p-4 text-xs text-orange-950 shadow-2xs">
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-orange-500 text-white">
-                  <RotateCcw className="h-4 w-4" />
+              <div className="mb-4 flex items-start gap-3 rounded-xl border border-orange-300 bg-orange-50/95 p-3.5 text-xs text-orange-950">
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-orange-500 text-white">
+                  <RotateCcw className="h-3.5 w-3.5" />
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="font-bold tracking-wide text-orange-900 uppercase">
-                    Returned for Revision · Ref {editingRequest.reference_no}
+                    Returned for Revision · {editingRequest.reference_no}
                   </p>
                   <p className="mt-1 text-sm font-medium text-orange-950">
                     “
@@ -1458,21 +1649,19 @@ export function NewRequestModal({
                     ”
                   </p>
                   <p className="mt-1 text-[11px] text-orange-800">
-                    Updating and resubmitting keeps the same reference number and restarts review.
+                    Resubmitting keeps the same reference number and restarts review.
                   </p>
                 </div>
               </div>
             )}
 
             {isEditingDraft && editingRequest && (
-              <div className="flex items-center justify-between gap-3 rounded-[20px] border border-[#163362]/20 bg-[#ede6d8]/90 px-4 py-3 text-xs text-[#0f2344]">
-                <div className="flex items-center gap-2.5">
-                  <Save className="h-4 w-4 text-[#163362]" />
-                  <span>
-                    <strong>Draft Mode ({editingRequest.reference_no}):</strong> Private to you until
-                    you tap <strong>Sign &amp; Submit</strong>. Add receipts anytime as you travel.
-                  </span>
-                </div>
+              <div className="mb-4 flex items-center gap-2.5 rounded-xl border border-[#163362]/20 bg-[#ede6d8]/90 px-3.5 py-2.5 text-xs text-[#0f2344]">
+                <Save className="h-4 w-4 shrink-0 text-[#163362]" />
+                <span>
+                  <strong>Draft ({editingRequest.reference_no}):</strong> Private until you tap{' '}
+                  <strong>Sign &amp; Submit</strong>.
+                </span>
               </div>
             )}
 
@@ -1480,9 +1669,6 @@ export function NewRequestModal({
             <div className={SECTION_CARD}>
               <div className="flex items-center justify-between gap-2">
                 <span className={SECTION_EYEBROW}>01 · Classification &amp; Subject</span>
-                <span className="rounded-full bg-[#ede6d8] px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-[#10264a]">
-                  {formMeta.formCode}
-                </span>
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -1527,17 +1713,17 @@ export function NewRequestModal({
 
                 <div>
                   <label className={LABEL_CLS}>Priority Level</label>
-                  <div className="grid grid-cols-2 gap-1.5 rounded-full border border-[#dfd5c5] bg-[#f4efe6] p-1">
+                  <div className="grid grid-cols-2 gap-1 rounded-[10px] border border-[#dfd5c5] bg-[#f4efe6] p-1">
                     {(['normal', 'urgent'] as const).map((p) => (
                       <button
                         key={p}
                         type="button"
                         onClick={() => setPriority(p)}
-                        className={`h-9 cursor-pointer rounded-full text-xs font-semibold capitalize transition ${
+                        className={`h-8.5 cursor-pointer rounded-[7px] text-xs font-semibold capitalize transition ${
                           priority === p
                             ? p === 'urgent'
-                              ? 'bg-[#b53636] text-[#fdfbf7] shadow-xs'
-                              : 'bg-gradient-to-b from-[#163362] to-[#071329] text-[#f7f2e8] shadow-xs'
+                              ? 'bg-[#b53636] text-[#fdfbf7]'
+                              : 'bg-gradient-to-b from-[#163362] to-[#071329] text-[#f7f2e8]'
                             : 'text-[#5c6370] hover:text-[#0d1c36]'
                         }`}
                       >
@@ -1985,7 +2171,7 @@ export function NewRequestModal({
                     {lineItems.map((item, idx) => (
                       <div
                         key={idx}
-                        className="space-y-2.5 rounded-2xl border border-[#dfd5c5] bg-[#f4efe6]/45 p-3"
+                        className="mq-line-row space-y-2.5 rounded-xl border border-[#dfd5c5] bg-[#f4efe6]/50 p-3"
                       >
                         <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
                           <input
@@ -2462,7 +2648,7 @@ export function NewRequestModal({
                     {obItinerary.map((stop, idx) => (
                       <div
                         key={idx}
-                        className="grid grid-cols-1 items-center gap-2 rounded-2xl border border-[#dfd5c5] bg-[#f4efe6]/45 p-2.5 sm:grid-cols-12"
+                        className="mq-line-row grid grid-cols-1 items-center gap-2 rounded-xl border border-[#dfd5c5] bg-[#f4efe6]/50 p-2.5 sm:grid-cols-12"
                       >
                         <input
                           type="time"
@@ -2607,7 +2793,7 @@ export function NewRequestModal({
                     {caBudgetItems.map((item, idx) => (
                       <div
                         key={idx}
-                        className="grid grid-cols-1 items-center gap-2 rounded-2xl border border-[#dfd5c5] bg-[#f4efe6]/45 p-2.5 sm:grid-cols-12"
+                        className="mq-line-row grid grid-cols-1 items-center gap-2 rounded-xl border border-[#dfd5c5] bg-[#f4efe6]/50 p-2.5 sm:grid-cols-12"
                       >
                         <select
                           value={item.category}
@@ -2800,7 +2986,7 @@ export function NewRequestModal({
                       return (
                         <div
                           key={idx}
-                          className="space-y-2 rounded-2xl border border-[#dfd5c5] bg-[#f4efe6]/75 p-3"
+                          className="mq-line-row space-y-2 rounded-xl border border-[#dfd5c5] bg-[#f4efe6]/50 p-3"
                         >
                           <div className="flex items-center justify-between">
                             <span className="text-[11px] font-bold tracking-wider text-[#5c6370] uppercase">
@@ -3755,65 +3941,143 @@ export function NewRequestModal({
             </div>
           </div>
 
-          {/* Sticky Dark Navy & Beige Submit Footer */}
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-t border-[#dfd5c5] bg-[#ede6d8]/75 px-4 py-3 pb-[calc(14px+env(safe-area-inset-bottom))] sm:px-6 sm:py-3.5">
-            <div className="flex items-center gap-2">
-              {isEditingDraft && (
-                <button
-                  type="button"
-                  disabled={submitting || savingDraft || deletingDraft}
-                  onClick={handleDeleteDraft}
-                  className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-60"
-                >
-                  {deletingDraft ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Trash2 className="h-3.5 w-3.5" />
+          {/* Desktop Right Column: Live Executive Summary & Action Sidebar (Stripe / Ramp Architecture) */}
+          <aside className="mq-summary-rail hidden shrink-0 flex-col border-l border-[#dfd5c5] bg-[#f4efe6] lg:flex lg:w-[348px] xl:w-[372px]">
+            <div className="flex-1 space-y-5 overflow-y-auto p-5">
+              {/* Live Hero Metric Card */}
+              <div className="rounded-xl border border-[#dfd5c5] bg-[#fdfbf7] p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10.5px] font-semibold tracking-[0.09em] text-[#5c6370] uppercase">
+                    {summaryModel.heroLabel}
+                  </span>
+                  {priority === 'urgent' && (
+                    <span className="text-[10.5px] font-semibold text-rose-700">Urgent</span>
                   )}
-                  Delete Draft
-                </button>
-              )}
-              <span className="hidden text-xs font-medium text-[#5c6370] lg:inline">
-                Encrypted live sync · Routed to {formMeta.routedTo}
-              </span>
-            </div>
-            <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:items-center sm:justify-end">
-              <div
-                className={`grid gap-2 sm:flex sm:items-center ${
-                  !isEditingRevision ? 'grid-cols-2' : 'grid-cols-1'
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="inline-flex h-10 cursor-pointer items-center justify-center whitespace-nowrap rounded-full border-[1.5px] border-[#dfd5c5] bg-[#fdfbf7] px-4 text-xs font-semibold text-[#5c6370] transition hover:border-[#163362] hover:text-[#0d1c36]"
-                >
-                  Cancel
-                </button>
-                {!isEditingRevision && (
-                  <button
-                    type="button"
-                    disabled={submitting || savingDraft || deletingDraft}
-                    onClick={handleSaveDraft}
-                    className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full border-[1.5px] border-[#163362] bg-[#fdfbf7] px-4 text-xs font-semibold text-[#0d1c36] transition hover:bg-[#ede6d8] disabled:opacity-60"
-                  >
-                    {savingDraft ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Save className="h-3.5 w-3.5" />
-                    )}
-                    {savingDraft
-                      ? 'Saving...'
-                      : isEditingDraft
-                        ? 'Update Draft'
-                        : 'Save Draft'}
-                  </button>
+                </div>
+                <p className="mt-1.5 text-[28px] leading-tight font-bold tracking-[-0.025em] text-[#0d1c36]">
+                  {summaryModel.heroValue}
+                </p>
+                {summaryModel.heroSub && (
+                  <p className="mt-1 truncate text-xs text-[#646159]">{summaryModel.heroSub}</p>
+                )}
+
+                {summaryModel.rows.length > 0 && (
+                  <dl className="mt-4 space-y-2 border-t border-[#dfd5c5] pt-3.5 text-xs">
+                    {summaryModel.rows.map((row) => (
+                      <div key={row.label} className="flex items-center justify-between gap-3">
+                        <dt className="shrink-0 text-[#646159]">{row.label}</dt>
+                        <dd
+                          className={`truncate text-right font-semibold ${
+                            row.accent === 'emerald'
+                              ? 'text-emerald-700'
+                              : row.accent === 'amber'
+                                ? 'text-amber-800'
+                                : row.accent === 'rose'
+                                  ? 'text-rose-700'
+                                  : 'text-[#0d1c36]'
+                          }`}
+                        >
+                          {row.value}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
                 )}
               </div>
+
+              {/* Dynamic Approval Routing Path */}
+              <div className="space-y-2.5">
+                <p className="text-[10.5px] font-semibold tracking-[0.09em] text-[#5c6370] uppercase">
+                  Approval Routing
+                </p>
+                <ol className="space-y-2.5 text-xs">
+                  <li className="flex items-start gap-2.5">
+                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-[#163362] bg-[#fdfbf7] font-mono text-[10px] font-bold text-[#163362]">
+                      01
+                    </span>
+                    <div className="min-w-0">
+                      <p className="font-semibold text-[#0d1c36]">{profile.full_name}</p>
+                      <p className="truncate text-[11px] text-[#646159]">
+                        {profile.employee_code} · {profile.department}
+                      </p>
+                    </div>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-[#dfd5c5] bg-[#fdfbf7] font-mono text-[10px] font-semibold text-[#5c6370]">
+                      02
+                    </span>
+                    <div className="min-w-0">
+                      <p className="font-medium text-[#0d1c36]">{stage1Label}</p>
+                      <p className="text-[11px] text-[#646159]">Stage 1 verification &amp; check</p>
+                    </div>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-[#dfd5c5] bg-[#fdfbf7] font-mono text-[10px] font-semibold text-[#5c6370]">
+                      03
+                    </span>
+                    <div className="min-w-0">
+                      <p className="font-medium text-[#0d1c36]">Boss Executive Sign-Off</p>
+                      <p className="text-[11px] text-[#646159]">Final approval &amp; history lock</p>
+                    </div>
+                  </li>
+                </ol>
+              </div>
+
+              {/* Submission Readiness Checklist */}
+              <div className="space-y-2 border-t border-[#dfd5c5] pt-4">
+                <p className="text-[10.5px] font-semibold tracking-[0.09em] text-[#5c6370] uppercase">
+                  Submission Check
+                </p>
+                <div className="space-y-1.5 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#646159]">Subject / Title</span>
+                    <span
+                      className={`inline-flex items-center gap-1 font-medium ${
+                        hasSubjectReady ? 'text-emerald-700' : 'text-[#8a8478]'
+                      }`}
+                    >
+                      {hasSubjectReady ? <Check className="h-3.5 w-3.5" /> : null}
+                      {hasSubjectReady ? 'Ready' : 'Required'}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#646159]">
+                      {attachmentRequired ? 'Supporting File' : 'Attachments'}
+                    </span>
+                    <span
+                      className={`inline-flex items-center gap-1 font-medium ${
+                        hasAttachmentsReady ? 'text-emerald-700' : 'text-amber-800'
+                      }`}
+                    >
+                      {hasAttachmentsReady ? <Check className="h-3.5 w-3.5" /> : null}
+                      {totalAttachmentCount > 0
+                        ? `${totalAttachmentCount} attached`
+                        : attachmentRequired
+                          ? 'Required'
+                          : 'Optional'}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#646159]">Digital E-Signature</span>
+                    <span
+                      className={`inline-flex items-center gap-1 font-medium ${
+                        hasSignatureReady ? 'text-emerald-700' : 'text-[#8a8478]'
+                      }`}
+                    >
+                      {hasSignatureReady ? <Check className="h-3.5 w-3.5" /> : null}
+                      {hasSignatureReady ? 'Signed' : 'Required'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Pinned Sidebar Action Footer (Desktop) */}
+            <div className="shrink-0 space-y-2.5 border-t border-[#dfd5c5] p-5">
               <button
                 type="submit"
                 disabled={submitting || savingDraft || deletingDraft}
-                className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full bg-gradient-to-b from-[#163362] to-[#071329] px-5 text-xs font-semibold text-[#f7f2e8] shadow-sm transition hover:from-[#214580] hover:to-[#0d2040] disabled:opacity-60 sm:h-10 sm:w-auto"
+                className="mq-cta-primary inline-flex h-10.5 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0f2344] px-4 text-xs font-semibold text-[#f7f2e8] transition hover:brightness-110 disabled:opacity-55"
               >
                 {submitting ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -3830,7 +4094,125 @@ export function NewRequestModal({
                     ? `Sign & Resubmit Rev #${(editingRequest?.revision_count ?? 0) + 1}`
                     : `Sign & Submit ${formMeta.shortLabel}`}
               </button>
+
+              <div className={`grid gap-2 ${!isEditingRevision ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                {!isEditingRevision && (
+                  <button
+                    type="button"
+                    disabled={submitting || savingDraft || deletingDraft}
+                    onClick={handleSaveDraft}
+                    className="inline-flex h-9.5 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#dfd5c5] bg-[#fdfbf7] px-3 text-xs font-semibold text-[#0d1c36] transition hover:border-[#163362] hover:bg-[#ede6d8] disabled:opacity-60"
+                  >
+                    {savingDraft ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Save className="h-3.5 w-3.5" />
+                    )}
+                    {savingDraft ? 'Saving...' : isEditingDraft ? 'Update Draft' : 'Save Draft'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="inline-flex h-9.5 cursor-pointer items-center justify-center whitespace-nowrap rounded-xl border border-[#dfd5c5] bg-transparent px-3 text-xs font-medium text-[#5c6370] transition hover:border-[#163362] hover:text-[#0d1c36]"
+                >
+                  Cancel
+                </button>
+              </div>
+
+              {isEditingDraft && (
+                <button
+                  type="button"
+                  disabled={submitting || savingDraft || deletingDraft}
+                  onClick={handleDeleteDraft}
+                  className="inline-flex h-8.5 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-60"
+                >
+                  {deletingDraft ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Trash2 className="h-3.5 w-3.5" />
+                  )}
+                  Delete Draft
+                </button>
+              )}
+
+              <p className="flex items-center justify-center gap-1.5 pt-0.5 text-[10.5px] text-[#646159]">
+                <Lock className="h-3 w-3 opacity-75" />
+                Encrypted live sync · {formMeta.routedTo}
+              </p>
             </div>
+          </aside>
+
+          {/* Mobile & Tablet Sticky Footer (< lg) with Live Total Summary Strip */}
+          <div className="shrink-0 space-y-2.5 border-t border-[#dfd5c5] bg-[#f4efe6] px-4 py-3 pb-[calc(14px+env(safe-area-inset-bottom))] sm:px-6 lg:hidden">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="font-medium text-[#646159]">{summaryModel.heroLabel}</span>
+              <span className="font-mono text-sm font-bold text-[#0d1c36]">
+                {summaryModel.heroValue}
+              </span>
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting || savingDraft || deletingDraft}
+              className="mq-cta-primary inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#0f2344] px-5 text-xs font-semibold text-[#f7f2e8] transition hover:brightness-110 disabled:opacity-60"
+            >
+              {submitting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : isEditingRevision ? (
+                <RotateCcw className="h-3.5 w-3.5" />
+              ) : (
+                <Send className="h-3.5 w-3.5" />
+              )}
+              {submitting
+                ? isEditingRevision
+                  ? 'Resubmitting...'
+                  : `Submitting ${formMeta.shortLabel}...`
+                : isEditingRevision
+                  ? `Sign & Resubmit Rev #${(editingRequest?.revision_count ?? 0) + 1}`
+                  : `Sign & Submit ${formMeta.shortLabel}`}
+            </button>
+
+            <div className={`grid gap-2 ${!isEditingRevision ? 'grid-cols-2' : 'grid-cols-1'}`}>
+              <button
+                type="button"
+                onClick={onClose}
+                className="inline-flex h-9.5 cursor-pointer items-center justify-center whitespace-nowrap rounded-xl border border-[#dfd5c5] bg-[#fdfbf7] px-4 text-xs font-semibold text-[#5c6370] transition hover:border-[#163362] hover:text-[#0d1c36]"
+              >
+                Cancel
+              </button>
+              {!isEditingRevision && (
+                <button
+                  type="button"
+                  disabled={submitting || savingDraft || deletingDraft}
+                  onClick={handleSaveDraft}
+                  className="inline-flex h-9.5 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#dfd5c5] bg-[#fdfbf7] px-4 text-xs font-semibold text-[#0d1c36] transition hover:bg-[#ede6d8] disabled:opacity-60"
+                >
+                  {savingDraft ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Save className="h-3.5 w-3.5" />
+                  )}
+                  {savingDraft ? 'Saving...' : isEditingDraft ? 'Update Draft' : 'Save Draft'}
+                </button>
+              )}
+            </div>
+
+            {isEditingDraft && (
+              <button
+                type="button"
+                disabled={submitting || savingDraft || deletingDraft}
+                onClick={handleDeleteDraft}
+                className="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-60"
+              >
+                {deletingDraft ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Trash2 className="h-3.5 w-3.5" />
+                )}
+                Delete Draft
+              </button>
+            )}
           </div>
         </form>
       </div>
